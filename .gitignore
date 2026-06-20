@@ -1,0 +1,19 @@
+# Java / Maven
+target/
+*.class
+
+# IntelliJ
+.idea/
+*.iml
+out/
+
+# Logs
+*.log
+
+# Node / React futuro
+node_modules/
+dist/
+build/
+
+# Variables sensibles
+.env

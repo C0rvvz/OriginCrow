@@ -1,0 +1,7 @@
+CREATE DATABASE IF NOT EXISTS origin_auth_db;
+CREATE DATABASE IF NOT EXISTS origin_catalog_db;
+CREATE DATABASE IF NOT EXISTS origin_garment_db;
+CREATE DATABASE IF NOT EXISTS origin_production_db;
+CREATE DATABASE IF NOT EXISTS origin_inventory_db;
+CREATE DATABASE IF NOT EXISTS origin_sales_db;
+CREATE DATABASE IF NOT EXISTS origin_qr_db;

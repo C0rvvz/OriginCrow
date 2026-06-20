@@ -1,0 +1,17 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: origin-crow-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_USER: origin_user
+      MYSQL_PASSWORD: origin123
+    ports:
+      - "3306:3306"
+    volumes:
+      - origin_mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+volumes:
+  origin_mysql_data:
