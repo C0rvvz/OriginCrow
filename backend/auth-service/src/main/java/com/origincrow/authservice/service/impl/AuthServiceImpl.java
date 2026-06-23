@@ -11,10 +11,12 @@ import com.origincrow.authservice.entity.UserRole;
 import com.origincrow.authservice.repository.AppUserRepository;
 import com.origincrow.authservice.repository.RoleRepository;
 import com.origincrow.authservice.repository.UserRoleRepository;
+import com.origincrow.authservice.service.JwtService;
 import com.origincrow.authservice.service.interfaces.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+
 
 import java.time.LocalDateTime;
 
@@ -25,6 +27,7 @@ public class AuthServiceImpl implements AuthService {
     private final AppUserRepository appUserRepository;
     private final RoleRepository roleRepository;
     private final UserRoleRepository userRoleRepository;
+    private final JwtService jwtService;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -63,8 +66,10 @@ public class AuthServiceImpl implements AuthService {
 
         userRoleRepository.save(userRole);
 
+        String token = jwtService.generateToken(savedUser, clienteRole.getNombre());
+
         return new AuthResponse(
-                null,
+                token,
                 savedUser.getId(),
                 savedUser.getNombre(),
                 savedUser.getCorreo(),
@@ -82,12 +87,20 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidCredentialsException("Correo o contraseña incorrectos");
         }
 
+        String rol = userRoleRepository.findByUser_Id(user.getId())
+                .stream()
+                .findFirst()
+                .map(userRole -> userRole.getRole().getNombre())
+                .orElse("CLIENTE");
+
+        String token = jwtService.generateToken(user, rol);
+
         return new AuthResponse(
-                null,
+                token,
                 user.getId(),
                 user.getNombre(),
                 user.getCorreo(),
-                "CLIENTE"
+                rol
         );
     }
 }
