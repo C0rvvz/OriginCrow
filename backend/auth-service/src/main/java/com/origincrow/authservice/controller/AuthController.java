@@ -45,4 +45,9 @@ public class AuthController {
 
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping("/admin-test")
+    public ResponseEntity<String> adminTest() {
+        return ResponseEntity.ok("Acceso permitido para ADMINISTRADOR");
+    }
 }
