@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
+import com.origincrow.authservice.dto.MeResponse;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -30,7 +31,18 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<String> me(Authentication authentication) {
-        return ResponseEntity.ok("Usuario autenticado: " + authentication.getName());
+    public ResponseEntity<MeResponse> me(Authentication authentication) {
+
+        String correo = authentication.getName();
+
+        String rol = authentication.getAuthorities()
+                .stream()
+                .findFirst()
+                .map(authority -> authority.getAuthority().replace("ROLE_", ""))
+                .orElse("SIN_ROL");
+
+        MeResponse response = new MeResponse(correo, rol);
+
+        return ResponseEntity.ok(response);
     }
 }
