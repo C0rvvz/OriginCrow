@@ -2,12 +2,13 @@ package com.origincrow.garmentservice.service.impl;
 
 import com.origincrow.garmentservice.dto.GarmentUnitRequest;
 import com.origincrow.garmentservice.dto.GarmentUnitResponse;
+import com.origincrow.garmentservice.dto.GarmentUnitUpdateRequest;
 import com.origincrow.garmentservice.entity.GarmentUnit;
+import com.origincrow.garmentservice.exception.ResourceNotFoundException;
 import com.origincrow.garmentservice.repository.GarmentUnitRepository;
 import com.origincrow.garmentservice.service.interfaces.GarmentUnitService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.origincrow.garmentservice.exception.ResourceNotFoundException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -55,7 +56,7 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
     public GarmentUnitResponse getGarmentUnitById(Long id) {
 
         GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
 
         return mapToResponse(garmentUnit);
     }
@@ -103,6 +104,31 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    @Override
+    public GarmentUnitResponse updateGarmentUnitStatus(Long id, GarmentUnitUpdateRequest request) {
+
+        GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+
+        if (request.getEstadoProduccion() != null && !request.getEstadoProduccion().isBlank()) {
+            garmentUnit.setEstadoProduccion(request.getEstadoProduccion());
+        }
+
+        if (request.getEstadoComercial() != null && !request.getEstadoComercial().isBlank()) {
+            garmentUnit.setEstadoComercial(request.getEstadoComercial());
+        }
+
+        if (request.getUbicacionActual() != null && !request.getUbicacionActual().isBlank()) {
+            garmentUnit.setUbicacionActual(request.getUbicacionActual());
+        }
+
+        garmentUnit.setFechaActualizacion(LocalDateTime.now());
+
+        GarmentUnit updatedGarmentUnit = garmentUnitRepository.save(garmentUnit);
+
+        return mapToResponse(updatedGarmentUnit);
     }
 
     private GarmentUnitResponse mapToResponse(GarmentUnit garmentUnit) {

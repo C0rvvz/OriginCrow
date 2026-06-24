@@ -2,6 +2,7 @@ package com.origincrow.garmentservice.service.interfaces;
 
 import com.origincrow.garmentservice.dto.GarmentUnitRequest;
 import com.origincrow.garmentservice.dto.GarmentUnitResponse;
+import com.origincrow.garmentservice.dto.GarmentUnitUpdateRequest;
 
 import java.util.List;
 
@@ -22,4 +23,6 @@ public interface GarmentUnitService {
     List<GarmentUnitResponse> getGarmentUnitsByEstadoComercial(String estadoComercial);
 
     List<GarmentUnitResponse> getGarmentUnitsByEstadoProduccion(String estadoProduccion);
+
+    GarmentUnitResponse updateGarmentUnitStatus(Long id, GarmentUnitUpdateRequest request);
 }

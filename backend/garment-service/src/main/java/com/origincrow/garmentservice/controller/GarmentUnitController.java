@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.origincrow.garmentservice.dto.GarmentUnitUpdateRequest;
 
 import java.util.List;
 
@@ -62,6 +63,15 @@ public class GarmentUnitController {
     @GetMapping("/estado-produccion/{estadoProduccion}")
     public ResponseEntity<List<GarmentUnitResponse>> getGarmentUnitsByEstadoProduccion(@PathVariable String estadoProduccion) {
         List<GarmentUnitResponse> response = garmentUnitService.getGarmentUnitsByEstadoProduccion(estadoProduccion);
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<GarmentUnitResponse> updateGarmentUnitStatus(
+            @PathVariable Long id,
+            @RequestBody GarmentUnitUpdateRequest request
+    ) {
+        GarmentUnitResponse response = garmentUnitService.updateGarmentUnitStatus(id, request);
         return ResponseEntity.ok(response);
     }
 }
