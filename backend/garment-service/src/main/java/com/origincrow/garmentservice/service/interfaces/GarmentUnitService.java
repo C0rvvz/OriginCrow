@@ -1,0 +1,25 @@
+package com.origincrow.garmentservice.service.interfaces;
+
+import com.origincrow.garmentservice.dto.GarmentUnitRequest;
+import com.origincrow.garmentservice.dto.GarmentUnitResponse;
+
+import java.util.List;
+
+public interface GarmentUnitService {
+
+    GarmentUnitResponse createGarmentUnit(GarmentUnitRequest request);
+
+    List<GarmentUnitResponse> getAllGarmentUnits();
+
+    GarmentUnitResponse getGarmentUnitById(Long id);
+
+    List<GarmentUnitResponse> getGarmentUnitsByProduct(Long productId);
+
+    List<GarmentUnitResponse> getGarmentUnitsByCollection(Long collectionId);
+
+    List<GarmentUnitResponse> getGarmentUnitsByDesign(Long designId);
+
+    List<GarmentUnitResponse> getGarmentUnitsByEstadoComercial(String estadoComercial);
+
+    List<GarmentUnitResponse> getGarmentUnitsByEstadoProduccion(String estadoProduccion);
+}
