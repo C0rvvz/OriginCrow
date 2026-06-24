@@ -1,0 +1,130 @@
+package com.origincrow.qrservice.service.impl;
+
+import com.origincrow.qrservice.dto.QrTokenRequest;
+import com.origincrow.qrservice.dto.QrTokenResponse;
+import com.origincrow.qrservice.entity.QrToken;
+import com.origincrow.qrservice.exception.BusinessException;
+import com.origincrow.qrservice.exception.ResourceNotFoundException;
+import com.origincrow.qrservice.repository.QrTokenRepository;
+import com.origincrow.qrservice.service.interfaces.QrTokenService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class QrTokenServiceImpl implements QrTokenService {
+
+    private final QrTokenRepository qrTokenRepository;
+
+    @Override
+    public QrTokenResponse generateQrToken(QrTokenRequest request) {
+
+        if (qrTokenRepository.findByGarmentUnitId(request.getGarmentUnitId()).isPresent()) {
+            throw new BusinessException("La prenda ya tiene un QR generado");
+        }
+
+        String token = generateUniqueToken(request.getGarmentUnitId());
+
+        QrToken qrToken = new QrToken();
+        qrToken.setGarmentUnitId(request.getGarmentUnitId());
+        qrToken.setToken(token);
+        qrToken.setUrlPublica("http://localhost:8084/api/public/qr/" + token);
+        qrToken.setEstado("ACTIVO");
+        qrToken.setFechaCreacion(LocalDateTime.now());
+        qrToken.setFechaUltimoEscaneo(null);
+        qrToken.setCantidadEscaneos(0);
+
+        QrToken savedQrToken = qrTokenRepository.save(qrToken);
+
+        return mapToResponse(savedQrToken);
+    }
+
+    @Override
+    public List<QrTokenResponse> getAllQrTokens() {
+
+        return qrTokenRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Override
+    public QrTokenResponse getQrTokenById(Long id) {
+
+        QrToken qrToken = qrTokenRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
+
+        return mapToResponse(qrToken);
+    }
+
+    @Override
+    public QrTokenResponse getQrTokenByToken(String token) {
+
+        QrToken qrToken = qrTokenRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
+
+        return mapToResponse(qrToken);
+    }
+
+    @Override
+    public QrTokenResponse getQrTokenByGarmentUnitId(Long garmentUnitId) {
+
+        QrToken qrToken = qrTokenRepository.findByGarmentUnitId(garmentUnitId)
+                .orElseThrow(() -> new ResourceNotFoundException("La prenda no tiene QR generado"));
+
+        return mapToResponse(qrToken);
+    }
+
+    @Override
+    public QrTokenResponse scanQrToken(String token) {
+
+        QrToken qrToken = qrTokenRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
+
+        if (!"ACTIVO".equals(qrToken.getEstado())) {
+            throw new BusinessException("El QR no está activo");
+        }
+
+        qrToken.setCantidadEscaneos(qrToken.getCantidadEscaneos() + 1);
+        qrToken.setFechaUltimoEscaneo(LocalDateTime.now());
+
+        QrToken updatedQrToken = qrTokenRepository.save(qrToken);
+
+        return mapToResponse(updatedQrToken);
+    }
+
+    private String generateUniqueToken(Long garmentUnitId) {
+
+        String token;
+
+        do {
+            String randomCode = UUID.randomUUID()
+                    .toString()
+                    .substring(0, 4)
+                    .toUpperCase();
+
+            token = "OC-2026-" + String.format("%04d", garmentUnitId) + "-" + randomCode;
+
+        } while (qrTokenRepository.existsByToken(token));
+
+        return token;
+    }
+
+    private QrTokenResponse mapToResponse(QrToken qrToken) {
+
+        return new QrTokenResponse(
+                qrToken.getId(),
+                qrToken.getGarmentUnitId(),
+                qrToken.getToken(),
+                qrToken.getUrlPublica(),
+                qrToken.getEstado(),
+                qrToken.getFechaCreacion(),
+                qrToken.getFechaUltimoEscaneo(),
+                qrToken.getCantidadEscaneos()
+        );
+    }
+}
