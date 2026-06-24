@@ -7,6 +7,7 @@ import com.origincrow.catalogservice.repository.CollectionRepository;
 import com.origincrow.catalogservice.service.interfaces.CollectionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.origincrow.catalogservice.exception.ResourceNotFoundException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -45,7 +46,7 @@ public class CollectionServiceImpl implements CollectionService {
     public CollectionResponse getCollectionById(Long id) {
 
         Collection collection = collectionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Colección no encontrada"));
+                .orElseThrow(() -> new ResourceNotFoundException("Colección no encontrada"));
 
         return mapToResponse(collection);
     }

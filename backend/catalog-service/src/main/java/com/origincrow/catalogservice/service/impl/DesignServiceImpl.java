@@ -9,6 +9,7 @@ import com.origincrow.catalogservice.repository.DesignRepository;
 import com.origincrow.catalogservice.service.interfaces.DesignService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.origincrow.catalogservice.exception.ResourceNotFoundException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,7 +25,7 @@ public class DesignServiceImpl implements DesignService {
     public DesignResponse createDesign(DesignRequest request) {
 
         Collection collection = collectionRepository.findById(request.getCollectionId())
-                .orElseThrow(() -> new RuntimeException("Colección no encontrada"));
+                .orElseThrow(() -> new ResourceNotFoundException("Colección no encontrada"));
 
         Design design = new Design();
         design.setNombre(request.getNombre());
@@ -53,7 +54,7 @@ public class DesignServiceImpl implements DesignService {
     public DesignResponse getDesignById(Long id) {
 
         Design design = designRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Diseño no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Diseño no encontrado"));
 
         return mapToResponse(design);
     }
