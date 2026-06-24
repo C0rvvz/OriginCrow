@@ -10,6 +10,15 @@ import com.origincrow.qrservice.service.interfaces.QrTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +28,32 @@ import java.util.UUID;
 public class QrTokenServiceImpl implements QrTokenService {
 
     private final QrTokenRepository qrTokenRepository;
+
+    @Override
+    public byte[] generateQrImage(String token) {
+
+        QrToken qrToken = qrTokenRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
+
+        try {
+            QRCodeWriter qrCodeWriter = new QRCodeWriter();
+
+            BitMatrix bitMatrix = qrCodeWriter.encode(
+                    qrToken.getUrlPublica(),
+                    BarcodeFormat.QR_CODE,
+                    300,
+                    300
+            );
+
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            MatrixToImageWriter.writeToStream(bitMatrix, "PNG", outputStream);
+
+            return outputStream.toByteArray();
+
+        } catch (WriterException | IOException e) {
+            throw new BusinessException("No se pudo generar la imagen del QR");
+        }
+    }
 
     @Override
     public QrTokenResponse generateQrToken(QrTokenRequest request) {

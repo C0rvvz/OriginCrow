@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.http.MediaType;
+
 import java.util.List;
 
 @RestController
@@ -51,5 +53,14 @@ public class QrTokenController {
     public ResponseEntity<QrTokenResponse> scanQrToken(@PathVariable String token) {
         QrTokenResponse response = qrTokenService.scanQrToken(token);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping(value = "/qr-tokens/{token}/image", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> generateQrImage(@PathVariable String token) {
+        byte[] image = qrTokenService.generateQrImage(token);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .body(image);
     }
 }

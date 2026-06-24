@@ -18,4 +18,6 @@ public interface QrTokenService {
     QrTokenResponse getQrTokenByGarmentUnitId(Long garmentUnitId);
 
     QrTokenResponse scanQrToken(String token);
+
+    byte[] generateQrImage(String token);
 }
