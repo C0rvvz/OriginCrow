@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: auth-service
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/auth/**
+
+            - id: catalog-service
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/collections/**,/api/designs/**,/api/products/**
+
+            - id: garment-service
+              uri: http://localhost:8083
+              predicates:
+                - Path=/api/garment-units/**
+
+            - id: qr-service
+              uri: http://localhost:8084
+              predicates:
+                - Path=/api/qr-tokens/**,/api/public/qr/**
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
