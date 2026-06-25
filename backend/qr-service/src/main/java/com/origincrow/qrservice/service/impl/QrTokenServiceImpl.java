@@ -19,6 +19,8 @@ import com.google.zxing.qrcode.QRCodeWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
+import org.springframework.beans.factory.annotation.Value;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +30,9 @@ import java.util.UUID;
 public class QrTokenServiceImpl implements QrTokenService {
 
     private final QrTokenRepository qrTokenRepository;
+
+    @Value("${app.public-base-url}")
+    private String publicBaseUrl;
 
     @Override
     public byte[] generateQrImage(String token) {
@@ -67,7 +72,7 @@ public class QrTokenServiceImpl implements QrTokenService {
         QrToken qrToken = new QrToken();
         qrToken.setGarmentUnitId(request.getGarmentUnitId());
         qrToken.setToken(token);
-        qrToken.setUrlPublica("http://localhost:8084/api/public/qr/" + token);
+        qrToken.setUrlPublica(publicBaseUrl + "/api/public/qr/" + token);
         qrToken.setEstado("ACTIVO");
         qrToken.setFechaCreacion(LocalDateTime.now());
         qrToken.setFechaUltimoEscaneo(null);
