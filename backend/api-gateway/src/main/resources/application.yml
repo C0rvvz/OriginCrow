@@ -22,6 +22,11 @@ spring:
               predicates:
                 - Path=/api/garment-units/**
 
+            - id: production-service
+              uri: http://localhost:8085
+              predicates:
+                - Path=/api/production-steps/**
+
             - id: qr-service
               uri: http://localhost:8084
               predicates:
