@@ -9,6 +9,7 @@ import com.origincrow.reportservice.service.interfaces.ReportService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -18,6 +19,18 @@ import java.util.List;
 public class ReportServiceImpl implements ReportService {
 
     private final RestClient restClient = RestClient.create();
+
+    @Value("${SALES_SERVICE_URL:http://localhost:8087}")
+    private String salesServiceUrl;
+
+    @Value("${INVENTORY_SERVICE_URL:http://localhost:8086}")
+    private String inventoryServiceUrl;
+
+    @Value("${PRODUCTION_SERVICE_URL:http://localhost:8085}")
+    private String productionServiceUrl;
+
+    @Value("${QR_SERVICE_URL:http://localhost:8084}")
+    private String qrServiceUrl;
 
     @Override
     public ReportSummaryResponse getSummary() {
@@ -65,7 +78,7 @@ public class ReportServiceImpl implements ReportService {
     private List<SaleReportItem> getSales() {
         try {
             SaleReportItem[] response = restClient.get()
-                    .uri("http://localhost:8087/api/sales")
+                    .uri(salesServiceUrl + "/api/sales")
                     .retrieve()
                     .body(SaleReportItem[].class);
 
@@ -79,7 +92,7 @@ public class ReportServiceImpl implements ReportService {
     private List<InventoryMovementReportItem> getInventoryMovements() {
         try {
             InventoryMovementReportItem[] response = restClient.get()
-                    .uri("http://localhost:8086/api/inventory-movements")
+                    .uri(inventoryServiceUrl + "/api/inventory-movements")
                     .retrieve()
                     .body(InventoryMovementReportItem[].class);
 
@@ -93,7 +106,7 @@ public class ReportServiceImpl implements ReportService {
     private List<ProductionStepReportItem> getProductionSteps() {
         try {
             ProductionStepReportItem[] response = restClient.get()
-                    .uri("http://localhost:8085/api/production-steps")
+                    .uri(productionServiceUrl + "/api/production-steps")
                     .retrieve()
                     .body(ProductionStepReportItem[].class);
 
@@ -107,7 +120,7 @@ public class ReportServiceImpl implements ReportService {
     private List<QrTokenReportItem> getQrTokens() {
         try {
             QrTokenReportItem[] response = restClient.get()
-                    .uri("http://localhost:8084/api/qr-tokens")
+                    .uri(qrServiceUrl + "/api/qr-tokens")
                     .retrieve()
                     .body(QrTokenReportItem[].class);
 

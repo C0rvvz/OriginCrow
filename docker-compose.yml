@@ -2,7 +2,6 @@ services:
   mysql:
     image: mysql:8.0
     container_name: origin-crow-mysql
-    restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root123
       MYSQL_USER: origin_user
@@ -12,6 +11,154 @@ services:
     volumes:
       - origin_mysql_data:/var/lib/mysql
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth-service:
+    build:
+      context: ./backend/auth-service
+    container_name: auth-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_auth_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: origin_user
+      SPRING_DATASOURCE_PASSWORD: origin123
+      APP_JWT_SECRET: originCrowSecretKeyForJwtDevelopment123456789
+      APP_JWT_EXPIRATION_MS: 86400000
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  catalog-service:
+    build:
+      context: ./backend/catalog-service
+    container_name: catalog-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_catalog_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: origin_user
+      SPRING_DATASOURCE_PASSWORD: origin123
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  garment-service:
+    build:
+      context: ./backend/garment-service
+    container_name: garment-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_garment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: origin_user
+      SPRING_DATASOURCE_PASSWORD: origin123
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  qr-service:
+    build:
+      context: ./backend/qr-service
+    container_name: qr-service
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_qr_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: origin_user
+      SPRING_DATASOURCE_PASSWORD: origin123
+      APP_PUBLIC_BASE_URL: http://localhost:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  production-service:
+    build:
+      context: ./backend/production-service
+    container_name: production-service
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_production_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: origin_user
+      SPRING_DATASOURCE_PASSWORD: origin123
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  inventory-service:
+    build:
+      context: ./backend/inventory-service
+    container_name: inventory-service
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: origin_user
+      SPRING_DATASOURCE_PASSWORD: origin123
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  sales-service:
+    build:
+      context: ./backend/sales-service
+    container_name: sales-service
+    ports:
+      - "8087:8087"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_sales_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: origin_user
+      SPRING_DATASOURCE_PASSWORD: origin123
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  report-service:
+    build:
+      context: ./backend/report-service
+    container_name: report-service
+    ports:
+      - "8088:8088"
+    environment:
+      SALES_SERVICE_URL: http://sales-service:8087
+      INVENTORY_SERVICE_URL: http://inventory-service:8086
+      PRODUCTION_SERVICE_URL: http://production-service:8085
+      QR_SERVICE_URL: http://qr-service:8084
+    depends_on:
+      - sales-service
+      - inventory-service
+      - production-service
+      - qr-service
+
+  api-gateway:
+    build:
+      context: ./backend/api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8081
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      GARMENT_SERVICE_URL: http://garment-service:8083
+      QR_SERVICE_URL: http://qr-service:8084
+      PRODUCTION_SERVICE_URL: http://production-service:8085
+      INVENTORY_SERVICE_URL: http://inventory-service:8086
+      SALES_SERVICE_URL: http://sales-service:8087
+      REPORT_SERVICE_URL: http://report-service:8088
+    depends_on:
+      - auth-service
+      - catalog-service
+      - garment-service
+      - qr-service
+      - production-service
+      - inventory-service
+      - sales-service
+      - report-service
 
 volumes:
   origin_mysql_data:
