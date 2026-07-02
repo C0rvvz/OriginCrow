@@ -18,7 +18,11 @@ import java.util.List;
 @Service
 public class ReportServiceImpl implements ReportService {
 
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient;
+
+    public ReportServiceImpl(RestClient.Builder restClientBuilder) {
+        this.restClient = restClientBuilder.build();
+    }
 
     @Value("${SALES_SERVICE_URL:http://localhost:8087}")
     private String salesServiceUrl;
