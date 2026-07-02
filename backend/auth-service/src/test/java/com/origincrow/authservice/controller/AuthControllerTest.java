@@ -1,4 +1,110 @@
 package com.origincrow.authservice.controller;
 
-public class AuthControllerTest {
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.origincrow.authservice.dto.AuthResponse;
+import com.origincrow.authservice.dto.LoginRequest;
+import com.origincrow.authservice.dto.RegisterRequest;
+import com.origincrow.authservice.service.JwtService;
+import com.origincrow.authservice.service.interfaces.AuthService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.LocalDate;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(AuthController.class)
+@AutoConfigureMockMvc(addFilters = false)
+class AuthControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private AuthService authService;
+
+    @MockitoBean
+    private JwtService jwtService;
+
+    @Test
+    @DisplayName("POST /api/auth/register debe registrar usuario")
+    void registerShouldReturnAuthResponse() throws Exception {
+        RegisterRequest request = buildRegisterRequest();
+
+        when(authService.register(any(RegisterRequest.class)))
+                .thenReturn(buildResponse());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("jwt-token-test"))
+                .andExpect(jsonPath("$.userId").value(1))
+                .andExpect(jsonPath("$.nombre").value("Juan Cliente"))
+                .andExpect(jsonPath("$.correo").value("cliente@origincrow.com"))
+                .andExpect(jsonPath("$.rol").value("CLIENTE"));
+
+        Mockito.verify(authService).register(any(RegisterRequest.class));
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/login debe iniciar sesión")
+    void loginShouldReturnAuthResponse() throws Exception {
+        LoginRequest request = buildLoginRequest();
+
+        when(authService.login(any(LoginRequest.class)))
+                .thenReturn(buildResponse());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("jwt-token-test"))
+                .andExpect(jsonPath("$.userId").value(1))
+                .andExpect(jsonPath("$.nombre").value("Juan Cliente"))
+                .andExpect(jsonPath("$.correo").value("cliente@origincrow.com"))
+                .andExpect(jsonPath("$.rol").value("CLIENTE"));
+
+        Mockito.verify(authService).login(any(LoginRequest.class));
+    }
+
+    private RegisterRequest buildRegisterRequest() {
+        RegisterRequest request = new RegisterRequest();
+        request.setNombre("Juan Cliente");
+        request.setCorreo("cliente@origincrow.com");
+        request.setPassword("Password123");
+        request.setFechaNacimiento(LocalDate.of(2000, 1, 1));
+        request.setUbicacion("Medellín");
+        return request;
+    }
+
+    private LoginRequest buildLoginRequest() {
+        LoginRequest request = new LoginRequest();
+        request.setCorreo("cliente@origincrow.com");
+        request.setPassword("Password123");
+        return request;
+    }
+
+    private AuthResponse buildResponse() {
+        return new AuthResponse(
+                "jwt-token-test",
+                1L,
+                "Juan Cliente",
+                "cliente@origincrow.com",
+                "CLIENTE"
+        );
+    }
 }
