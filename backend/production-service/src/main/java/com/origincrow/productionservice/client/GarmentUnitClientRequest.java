@@ -7,6 +7,7 @@ public record GarmentUnitClientRequest(
         String talla,
         String color,
         Integer numeroEdicion,
-        String ubicacionActual
+        String ubicacionActual,
+        Long productionBatchId
 ) {
 }

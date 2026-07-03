@@ -221,7 +221,8 @@ public class ProductionBatchServiceImpl implements ProductionBatchService {
                         item.getTalla(),
                         item.getColor(),
                         numeroEdicion,
-                        "PRODUCCION"
+                        "PRODUCCION",
+                        productionBatch.getId()
                 );
 
                 garmentClient.createGarmentUnit(garmentRequest);

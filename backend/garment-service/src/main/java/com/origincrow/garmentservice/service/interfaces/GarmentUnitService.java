@@ -12,6 +12,8 @@ public interface GarmentUnitService {
 
     List<GarmentUnitResponse> getAllGarmentUnits();
 
+    List<GarmentUnitResponse> getGarmentUnitsByProductionBatchId(Long productionBatchId);
+
     GarmentUnitResponse getGarmentUnitById(Long id);
 
     List<GarmentUnitResponse> getGarmentUnitsByProduct(Long productId);

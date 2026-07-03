@@ -26,6 +26,9 @@ public class GarmentUnit {
     @Column(name = "collection_id", nullable = false)
     private Long collectionId;
 
+    @Column(name = "production_batch_id", nullable = true)
+    private Long productionBatchId;
+
     @Column(name = "design_id", nullable = false)
     private Long designId;
 

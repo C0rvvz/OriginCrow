@@ -19,6 +19,8 @@ public class GarmentUnitResponse {
 
     private Long collectionId;
 
+    private Long productionBatchId;
+
     private Long designId;
 
     private Integer numeroEdicion;

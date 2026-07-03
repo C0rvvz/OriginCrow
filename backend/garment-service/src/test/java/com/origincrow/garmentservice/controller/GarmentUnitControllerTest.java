@@ -52,6 +52,7 @@ class GarmentUnitControllerTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.productId").value(1))
                 .andExpect(jsonPath("$.collectionId").value(1))
+                .andExpect(jsonPath("$.productionBatchId").value(1))
                 .andExpect(jsonPath("$.designId").value(1))
                 .andExpect(jsonPath("$.numeroEdicion").value(1))
                 .andExpect(jsonPath("$.talla").value("M"))
@@ -169,6 +170,7 @@ class GarmentUnitControllerTest {
                 1L,
                 1L,
                 1L,
+                1L,
                 1,
                 "M",
                 "Vinotinto",
@@ -198,6 +200,7 @@ class GarmentUnitControllerTest {
         GarmentUnitRequest request = new GarmentUnitRequest();
         request.setProductId(1L);
         request.setCollectionId(1L);
+        request.setProductionBatchId(1L);
         request.setDesignId(1L);
         request.setNumeroEdicion(1);
         request.setTalla("M");
@@ -208,6 +211,7 @@ class GarmentUnitControllerTest {
 
     private GarmentUnitResponse buildResponse() {
         return new GarmentUnitResponse(
+                1L,
                 1L,
                 1L,
                 1L,

@@ -66,6 +66,14 @@ public class GarmentUnitController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/production-batch/{productionBatchId}")
+    public ResponseEntity<List<GarmentUnitResponse>> getGarmentUnitsByProductionBatchId(
+            @PathVariable Long productionBatchId
+    ) {
+        List<GarmentUnitResponse> response = garmentUnitService.getGarmentUnitsByProductionBatchId(productionBatchId);
+        return ResponseEntity.ok(response);
+    }
+
     @PatchMapping("/{id}/status")
     public ResponseEntity<GarmentUnitResponse> updateGarmentUnitStatus(
             @PathVariable Long id,

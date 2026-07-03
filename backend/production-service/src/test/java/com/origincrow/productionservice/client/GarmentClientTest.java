@@ -154,7 +154,8 @@ class GarmentClientTest {
                 "M",
                 "Negro",
                 1,
-                "PRODUCCION"
+                "PRODUCCION",
+                1L
         );
 
         garmentClient.createGarmentUnit(request);

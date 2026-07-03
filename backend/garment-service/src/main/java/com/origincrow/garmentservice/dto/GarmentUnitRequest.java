@@ -18,6 +18,8 @@ public class GarmentUnitRequest {
     @NotNull(message = "La colección es obligatoria")
     private Long collectionId;
 
+    private Long productionBatchId;
+
     @NotNull(message = "El diseño es obligatorio")
     private Long designId;
 
@@ -28,5 +30,6 @@ public class GarmentUnitRequest {
 
     private String color;
 
+    @NotNull(message = "La ubicación actual es obligatoria")
     private String ubicacionActual;
 }

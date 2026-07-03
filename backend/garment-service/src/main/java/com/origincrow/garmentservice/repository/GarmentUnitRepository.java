@@ -11,6 +11,8 @@ public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long> 
 
     List<GarmentUnit> findByCollectionId(Long collectionId);
 
+    List<GarmentUnit> findByProductionBatchId(Long productionBatchId);
+
     List<GarmentUnit> findByDesignId(Long designId);
 
     List<GarmentUnit> findByEstadoProduccion(String estadoProduccion);
@@ -18,4 +20,6 @@ public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long> 
     List<GarmentUnit> findByEstadoComercial(String estadoComercial);
 
     List<GarmentUnit> findByUbicacionActual(String ubicacionActual);
+
+    boolean existsByCollectionIdAndNumeroEdicion(Long collectionId, Integer numeroEdicion);
 }
