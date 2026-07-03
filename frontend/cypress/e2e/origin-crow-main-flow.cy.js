@@ -16,12 +16,14 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
       body: {
         nombre: `Colección E2E ${timestamp}`,
         descripcion: "Colección creada desde prueba end-to-end",
-        fechaLanzamiento: "2026-07-01T00:00:00"
+        fechaLanzamiento: "2026-07-01T00:00:00",
+        limiteUnidades: 100
       }
     }).then((response) => {
       expect(response.status).to.eq(200);
       expect(response.body.id).to.exist;
       expect(response.body.nombre).to.eq(`Colección E2E ${timestamp}`);
+      expect(response.body.limiteUnidades).to.eq(100);
       expect(response.body.estado).to.eq("ACTIVA");
 
       collectionId = response.body.id;
@@ -57,6 +59,7 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
           descripcion: "Producto creado desde prueba end-to-end",
           categoria: "Camiseta",
           precio: 120000,
+          limiteUnidades: 100,
           collectionId: collectionId,
           designId: designId
         }
@@ -65,6 +68,7 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
         expect(response.body.id).to.exist;
         expect(response.body.collectionId).to.eq(collectionId);
         expect(response.body.designId).to.eq(designId);
+        expect(response.body.limiteUnidades).to.eq(100);
         expect(response.body.estado).to.eq("ACTIVO");
 
         productId = response.body.id;

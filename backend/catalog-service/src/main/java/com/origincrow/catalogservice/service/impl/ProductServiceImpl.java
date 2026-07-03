@@ -38,6 +38,15 @@ public class ProductServiceImpl implements ProductService {
             throw new BusinessException("El diseño no pertenece a la colección seleccionada");
         }
 
+        if (request.getLimiteUnidades() == null || request.getLimiteUnidades() <= 0) {
+            throw new BusinessException("El producto debe tener un límite de unidades válido");
+        }
+
+        if (collection.getLimiteUnidades() != null
+                && request.getLimiteUnidades() > collection.getLimiteUnidades()) {
+            throw new BusinessException("El límite del producto no puede superar el límite de la colección");
+        }
+
         Product product = new Product();
         product.setNombre(request.getNombre());
         product.setDescripcion(request.getDescripcion());
@@ -47,6 +56,7 @@ public class ProductServiceImpl implements ProductService {
         product.setFechaCreacion(LocalDateTime.now());
         product.setCollection(collection);
         product.setDesign(design);
+        product.setLimiteUnidades(request.getLimiteUnidades());
 
         Product savedProduct = productRepository.save(product);
 
@@ -111,7 +121,8 @@ public class ProductServiceImpl implements ProductService {
                 product.getCollection().getId(),
                 product.getCollection().getNombre(),
                 product.getDesign().getId(),
-                product.getDesign().getNombre()
+                product.getDesign().getNombre(),
+                product.getLimiteUnidades()
         );
     }
 }

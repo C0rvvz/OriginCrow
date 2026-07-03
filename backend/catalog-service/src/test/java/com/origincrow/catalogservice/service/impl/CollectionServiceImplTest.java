@@ -52,6 +52,7 @@ class CollectionServiceImplTest {
         assertThat(response.getEstado()).isEqualTo("ACTIVA");
         assertThat(response.getFechaLanzamiento()).isNotNull();
         assertThat(response.getFechaCreacion()).isNotNull();
+        assertThat(response.getLimiteUnidades()).isEqualTo(100);
 
         verify(collectionRepository).save(any(Collection.class));
     }
@@ -66,7 +67,7 @@ class CollectionServiceImplTest {
         assertThat(response).hasSize(1);
         assertThat(response.get(0).getId()).isEqualTo(1L);
         assertThat(response.get(0).getNombre()).isEqualTo("Origen Cuervo 2026");
-
+        assertThat(response.get(0).getLimiteUnidades()).isEqualTo(100);
         verify(collectionRepository).findAll();
     }
 
@@ -79,6 +80,7 @@ class CollectionServiceImplTest {
 
         assertThat(response).isNotNull();
         assertThat(response.getId()).isEqualTo(1L);
+        assertThat(response.getLimiteUnidades()).isEqualTo(100);
         assertThat(response.getEstado()).isEqualTo("ACTIVA");
 
         verify(collectionRepository).findById(1L);
@@ -101,6 +103,7 @@ class CollectionServiceImplTest {
         request.setNombre("Origen Cuervo 2026");
         request.setDescripcion("Primera colección urbana premium");
         request.setFechaLanzamiento(LocalDateTime.now());
+        request.setLimiteUnidades(100);
         return request;
     }
 
@@ -111,6 +114,7 @@ class CollectionServiceImplTest {
         collection.setDescripcion("Primera colección urbana premium");
         collection.setFechaLanzamiento(LocalDateTime.now());
         collection.setEstado("ACTIVA");
+        collection.setLimiteUnidades(100);
         collection.setFechaCreacion(LocalDateTime.now());
         return collection;
     }

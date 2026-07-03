@@ -32,6 +32,8 @@ public class Product {
 
     private String estado;
 
+    private Integer limiteUnidades;
+
     @Column(name = "fecha_creacion")
     private LocalDateTime fechaCreacion;
 

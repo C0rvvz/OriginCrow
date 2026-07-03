@@ -32,4 +32,7 @@ public class Collection {
 
     @Column(name = "fecha_creacion")
     private LocalDateTime fechaCreacion;
+
+    @Column(name = "limite_unidades")
+    private Integer limiteUnidades;
 }

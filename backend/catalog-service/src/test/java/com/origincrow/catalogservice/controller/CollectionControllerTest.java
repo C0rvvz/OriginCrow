@@ -49,6 +49,7 @@ class CollectionControllerTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.nombre").value("Origen Cuervo 2026"))
                 .andExpect(jsonPath("$.descripcion").value("Primera colección urbana premium"))
+                .andExpect(jsonPath("$.limiteUnidades").value(100))
                 .andExpect(jsonPath("$.estado").value("ACTIVA"));
 
         Mockito.verify(collectionService).createCollection(any(CollectionRequest.class));
@@ -88,6 +89,7 @@ class CollectionControllerTest {
         request.setNombre("Origen Cuervo 2026");
         request.setDescripcion("Primera colección urbana premium");
         request.setFechaLanzamiento(LocalDateTime.now());
+        request.setLimiteUnidades(100);
         return request;
     }
 
@@ -98,7 +100,8 @@ class CollectionControllerTest {
                 "Primera colección urbana premium",
                 LocalDateTime.now(),
                 "ACTIVA",
-                LocalDateTime.now()
+                LocalDateTime.now(),
+                100
         );
     }
 }

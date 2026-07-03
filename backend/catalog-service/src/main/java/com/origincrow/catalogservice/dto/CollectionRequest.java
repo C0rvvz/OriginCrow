@@ -20,4 +20,6 @@ public class CollectionRequest {
     private String descripcion;
 
     private LocalDateTime fechaLanzamiento;
+
+    private Integer limiteUnidades;
 }

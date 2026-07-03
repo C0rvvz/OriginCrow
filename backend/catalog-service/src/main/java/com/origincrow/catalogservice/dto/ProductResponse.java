@@ -35,4 +35,6 @@ public class ProductResponse {
     private Long designId;
 
     private String designNombre;
+
+    private Integer limiteUnidades;
 }

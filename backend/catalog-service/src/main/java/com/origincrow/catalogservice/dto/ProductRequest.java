@@ -30,4 +30,6 @@ public class ProductRequest {
 
     @NotNull(message = "El diseño es obligatorio")
     private Long designId;
+
+    private Integer limiteUnidades;
 }

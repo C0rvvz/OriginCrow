@@ -24,4 +24,6 @@ public class CollectionResponse {
     private String estado;
 
     private LocalDateTime fechaCreacion;
+
+    private Integer limiteUnidades;
 }

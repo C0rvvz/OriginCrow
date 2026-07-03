@@ -69,6 +69,7 @@ class ProductServiceImplTest {
         assertThat(response.getCollectionNombre()).isEqualTo("Origen Cuervo 2026");
         assertThat(response.getDesignId()).isEqualTo(1L);
         assertThat(response.getDesignNombre()).isEqualTo("Cuervo Vinotinto Premium");
+        assertThat(response.getLimiteUnidades()).isEqualTo(50);
 
         verify(collectionRepository).findById(1L);
         verify(designRepository).findById(1L);
@@ -115,6 +116,7 @@ class ProductServiceImplTest {
         Collection anotherCollection = buildCollection();
         anotherCollection.setId(2L);
         anotherCollection.setNombre("Otra colección");
+        anotherCollection.setLimiteUnidades(100);
 
         Design design = buildDesign();
         design.setCollection(anotherCollection);
@@ -131,6 +133,40 @@ class ProductServiceImplTest {
     }
 
     @Test
+    @DisplayName("No debe crear producto si el límite de unidades es inválido")
+    void createProductShouldThrowBusinessExceptionWhenProductLimitIsInvalid() {
+        ProductRequest request = buildRequest();
+        request.setLimiteUnidades(null);
+
+        when(collectionRepository.findById(1L)).thenReturn(Optional.of(buildCollection()));
+        when(designRepository.findById(1L)).thenReturn(Optional.of(buildDesign()));
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("El producto debe tener un límite de unidades válido");
+
+        verify(collectionRepository).findById(1L);
+        verify(designRepository).findById(1L);
+    }
+
+    @Test
+    @DisplayName("No debe crear producto si el límite supera el límite de la colección")
+    void createProductShouldThrowBusinessExceptionWhenProductLimitExceedsCollectionLimit() {
+        ProductRequest request = buildRequest();
+        request.setLimiteUnidades(150);
+
+        when(collectionRepository.findById(1L)).thenReturn(Optional.of(buildCollection()));
+        when(designRepository.findById(1L)).thenReturn(Optional.of(buildDesign()));
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("El límite del producto no puede superar el límite de la colección");
+
+        verify(collectionRepository).findById(1L);
+        verify(designRepository).findById(1L);
+    }
+
+    @Test
     @DisplayName("Debe listar todos los productos")
     void getAllProductsShouldReturnProducts() {
         when(productRepository.findAll()).thenReturn(List.of(buildProduct()));
@@ -139,6 +175,7 @@ class ProductServiceImplTest {
 
         assertThat(response).hasSize(1);
         assertThat(response.get(0).getNombre()).isEqualTo("Camiseta Oversize Cuervo Vinotinto");
+        assertThat(response.get(0).getLimiteUnidades()).isEqualTo(50);
 
         verify(productRepository).findAll();
     }
@@ -153,6 +190,7 @@ class ProductServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getId()).isEqualTo(1L);
         assertThat(response.getEstado()).isEqualTo("ACTIVO");
+        assertThat(response.getLimiteUnidades()).isEqualTo(50);
 
         verify(productRepository).findById(1L);
     }
@@ -178,6 +216,7 @@ class ProductServiceImplTest {
 
         assertThat(response).hasSize(1);
         assertThat(response.get(0).getCollectionId()).isEqualTo(1L);
+        assertThat(response.get(0).getLimiteUnidades()).isEqualTo(50);
 
         verify(productRepository).findByCollection_Id(1L);
     }
@@ -191,6 +230,7 @@ class ProductServiceImplTest {
 
         assertThat(response).hasSize(1);
         assertThat(response.get(0).getDesignId()).isEqualTo(1L);
+        assertThat(response.get(0).getLimiteUnidades()).isEqualTo(50);
 
         verify(productRepository).findByDesign_Id(1L);
     }
@@ -204,6 +244,7 @@ class ProductServiceImplTest {
 
         assertThat(response).hasSize(1);
         assertThat(response.get(0).getEstado()).isEqualTo("ACTIVO");
+        assertThat(response.get(0).getLimiteUnidades()).isEqualTo(50);
 
         verify(productRepository).findByEstado("ACTIVO");
     }
@@ -216,6 +257,7 @@ class ProductServiceImplTest {
         request.setPrecio(BigDecimal.valueOf(120000));
         request.setCollectionId(1L);
         request.setDesignId(1L);
+        request.setLimiteUnidades(50);
         return request;
     }
 
@@ -225,6 +267,7 @@ class ProductServiceImplTest {
         collection.setNombre("Origen Cuervo 2026");
         collection.setDescripcion("Primera colección urbana premium");
         collection.setFechaLanzamiento(LocalDateTime.now());
+        collection.setLimiteUnidades(100);
         collection.setEstado("ACTIVA");
         collection.setFechaCreacion(LocalDateTime.now());
         return collection;
@@ -250,6 +293,7 @@ class ProductServiceImplTest {
         product.setDescripcion("Camiseta premium oversize de Origin Crow");
         product.setCategoria("Camiseta");
         product.setPrecio(BigDecimal.valueOf(120000));
+        product.setLimiteUnidades(50);
         product.setEstado("ACTIVO");
         product.setFechaCreacion(LocalDateTime.now());
         product.setCollection(buildCollection());

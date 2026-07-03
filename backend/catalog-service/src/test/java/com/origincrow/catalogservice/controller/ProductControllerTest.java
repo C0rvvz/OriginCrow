@@ -53,7 +53,8 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.precio").value(120000))
                 .andExpect(jsonPath("$.estado").value("ACTIVO"))
                 .andExpect(jsonPath("$.collectionId").value(1))
-                .andExpect(jsonPath("$.designId").value(1));
+                .andExpect(jsonPath("$.designId").value(1))
+                .andExpect(jsonPath("$.limiteUnidades").value(50));
 
         Mockito.verify(productService).createProduct(any(ProductRequest.class));
     }
@@ -68,7 +69,8 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].nombre").value("Camiseta Oversize Cuervo Vinotinto"))
-                .andExpect(jsonPath("$[0].estado").value("ACTIVO"));
+                .andExpect(jsonPath("$[0].estado").value("ACTIVO"))
+                .andExpect(jsonPath("$[0].limiteUnidades").value(50));
 
         Mockito.verify(productService).getAllProducts();
     }
@@ -82,7 +84,8 @@ class ProductControllerTest {
         mockMvc.perform(get("/api/products/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.nombre").value("Camiseta Oversize Cuervo Vinotinto"));
+                .andExpect(jsonPath("$.nombre").value("Camiseta Oversize Cuervo Vinotinto"))
+                .andExpect(jsonPath("$.limiteUnidades").value(50));
 
         Mockito.verify(productService).getProductById(1L);
     }
@@ -123,7 +126,8 @@ class ProductControllerTest {
 
         mockMvc.perform(get("/api/products/active"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].estado").value("ACTIVO"));
+                .andExpect(jsonPath("$[0].estado").value("ACTIVO"))
+                .andExpect(jsonPath("$[0].limiteUnidades").value(50));
 
         Mockito.verify(productService).getActiveProducts();
     }
@@ -136,6 +140,7 @@ class ProductControllerTest {
         request.setPrecio(BigDecimal.valueOf(120000));
         request.setCollectionId(1L);
         request.setDesignId(1L);
+        request.setLimiteUnidades(50);
         return request;
     }
 
@@ -145,13 +150,14 @@ class ProductControllerTest {
                 "Camiseta Oversize Cuervo Vinotinto",
                 "Camiseta premium oversize de Origin Crow",
                 "Camiseta",
-                BigDecimal.valueOf(120000),
+                new BigDecimal("120000"),
                 "ACTIVO",
                 LocalDateTime.now(),
                 1L,
                 "Origen Cuervo 2026",
                 1L,
-                "Cuervo Vinotinto Premium"
+                "Cuervo Vinotinto Premium",
+                50
         );
     }
 }

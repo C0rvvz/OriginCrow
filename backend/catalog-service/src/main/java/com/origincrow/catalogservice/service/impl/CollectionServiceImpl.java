@@ -25,6 +25,7 @@ public class CollectionServiceImpl implements CollectionService {
         collection.setNombre(request.getNombre());
         collection.setDescripcion(request.getDescripcion());
         collection.setFechaLanzamiento(request.getFechaLanzamiento());
+        collection.setLimiteUnidades(request.getLimiteUnidades());
         collection.setFechaCreacion(LocalDateTime.now());
         collection.setEstado("ACTIVA");
 
@@ -59,7 +60,8 @@ public class CollectionServiceImpl implements CollectionService {
                 collection.getDescripcion(),
                 collection.getFechaLanzamiento(),
                 collection.getEstado(),
-                collection.getFechaCreacion()
+                collection.getFechaCreacion(),
+                collection.getLimiteUnidades()
         );
     }
 }
