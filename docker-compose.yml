@@ -77,18 +77,20 @@ services:
         condition: service_healthy
 
   production-service:
-    build:
-      context: ./backend/production-service
+    build: ./backend/production-service
     container_name: production-service
     ports:
       - "8085:8085"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_production_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_production_db
       SPRING_DATASOURCE_USERNAME: origin_user
       SPRING_DATASOURCE_PASSWORD: origin123
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      GARMENT_SERVICE_URL: http://garment-service:8083
     depends_on:
-      mysql:
-        condition: service_healthy
+      - mysql
+      - catalog-service
+      - garment-service
 
   inventory-service:
     build:
