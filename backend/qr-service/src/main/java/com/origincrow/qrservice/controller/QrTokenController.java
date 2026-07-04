@@ -3,6 +3,7 @@ package com.origincrow.qrservice.controller;
 import com.origincrow.qrservice.dto.QrTokenRequest;
 import com.origincrow.qrservice.dto.QrTokenResponse;
 import com.origincrow.qrservice.service.interfaces.QrTokenService;
+import com.origincrow.qrservice.dto.QrAuthenticityResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -52,6 +53,12 @@ public class QrTokenController {
     @GetMapping("/public/qr/{token}")
     public ResponseEntity<QrTokenResponse> scanQrToken(@PathVariable String token) {
         QrTokenResponse response = qrTokenService.scanQrToken(token);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/public/qr/{token}/authenticity")
+    public ResponseEntity<QrAuthenticityResponse> getPublicAuthenticity(@PathVariable String token) {
+        QrAuthenticityResponse response = qrTokenService.getPublicAuthenticity(token);
         return ResponseEntity.ok(response);
     }
 

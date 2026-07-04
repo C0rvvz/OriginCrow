@@ -13,6 +13,11 @@ import com.origincrow.qrservice.exception.BusinessException;
 import com.origincrow.qrservice.exception.ResourceNotFoundException;
 import com.origincrow.qrservice.repository.QrTokenRepository;
 import com.origincrow.qrservice.service.interfaces.QrTokenService;
+import com.origincrow.qrservice.client.CatalogClient;
+import com.origincrow.qrservice.client.DesignClientResponse;
+import com.origincrow.qrservice.client.GarmentUnitClientResponse;
+import com.origincrow.qrservice.client.ProductClientResponse;
+import com.origincrow.qrservice.dto.QrAuthenticityResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -28,8 +33,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class QrTokenServiceImpl implements QrTokenService {
 
+    private static final String ESTADO_ACTIVO = "ACTIVO";
+
     private final QrTokenRepository qrTokenRepository;
     private final GarmentClient garmentClient;
+    private final CatalogClient catalogClient;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
@@ -52,8 +60,8 @@ public class QrTokenServiceImpl implements QrTokenService {
         QrToken qrToken = new QrToken();
         qrToken.setGarmentUnitId(request.getGarmentUnitId());
         qrToken.setToken(token);
-        qrToken.setUrlPublica(publicBaseUrl + "/api/public/qr/" + token);
-        qrToken.setEstado("ACTIVO");
+        qrToken.setUrlPublica(publicBaseUrl + "/api/public/qr/" + token + "/authenticity");
+        qrToken.setEstado(ESTADO_ACTIVO);
         qrToken.setFechaCreacion(now);
         qrToken.setFechaUltimoEscaneo(null);
         qrToken.setCantidadEscaneos(0);
@@ -61,6 +69,66 @@ public class QrTokenServiceImpl implements QrTokenService {
         QrToken savedQrToken = qrTokenRepository.save(qrToken);
 
         return mapToResponse(savedQrToken);
+    }
+
+    @Override
+    public QrAuthenticityResponse getPublicAuthenticity(String token) {
+        QrToken qrToken = qrTokenRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
+
+        if (!ESTADO_ACTIVO.equals(qrToken.getEstado())) {
+            throw new BusinessException("El QR no está activo");
+        }
+
+        qrToken.setCantidadEscaneos(qrToken.getCantidadEscaneos() + 1);
+        qrToken.setFechaUltimoEscaneo(LocalDateTime.now(ZoneId.systemDefault()));
+
+        QrToken updatedQrToken = qrTokenRepository.save(qrToken);
+
+        GarmentUnitClientResponse garmentUnit =
+                garmentClient.getGarmentUnitById(updatedQrToken.getGarmentUnitId());
+
+        ProductClientResponse product =
+                catalogClient.getProduct(garmentUnit.productId());
+
+        DesignClientResponse design =
+                catalogClient.getDesign(garmentUnit.designId());
+
+        return new QrAuthenticityResponse(
+                "AUTENTICA",
+                "Prenda auténtica verificada por Origin Crow",
+
+                updatedQrToken.getId(),
+                updatedQrToken.getToken(),
+                updatedQrToken.getUrlPublica(),
+                updatedQrToken.getEstado(),
+                updatedQrToken.getCantidadEscaneos(),
+                updatedQrToken.getFechaCreacion(),
+                updatedQrToken.getFechaUltimoEscaneo(),
+
+                garmentUnit.id(),
+                garmentUnit.productId(),
+                garmentUnit.collectionId(),
+                garmentUnit.designId(),
+                garmentUnit.productionBatchId(),
+                garmentUnit.numeroEdicion(),
+                garmentUnit.talla(),
+                garmentUnit.color(),
+                garmentUnit.estadoProduccion(),
+                garmentUnit.estadoComercial(),
+                garmentUnit.ubicacionActual(),
+
+                product.nombre(),
+                product.categoria(),
+                product.precio(),
+                product.limiteUnidades(),
+
+                product.collectionNombre(),
+
+                design.nombre(),
+                design.imagenUrl(),
+                design.colorPrincipal()
+        );
     }
 
     @Override
@@ -125,7 +193,7 @@ public class QrTokenServiceImpl implements QrTokenService {
         QrToken qrToken = qrTokenRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
 
-        if (!"ACTIVO".equals(qrToken.getEstado())) {
+        if (!ESTADO_ACTIVO.equals(qrToken.getEstado())) {
             throw new BusinessException("El QR no está activo");
         }
 

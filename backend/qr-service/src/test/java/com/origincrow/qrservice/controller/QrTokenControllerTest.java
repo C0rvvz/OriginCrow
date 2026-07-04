@@ -3,6 +3,7 @@ package com.origincrow.qrservice.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.origincrow.qrservice.dto.QrTokenRequest;
 import com.origincrow.qrservice.dto.QrTokenResponse;
+import com.origincrow.qrservice.dto.QrAuthenticityResponse;
 import com.origincrow.qrservice.service.interfaces.QrTokenService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -139,6 +142,30 @@ class QrTokenControllerTest {
         Mockito.verify(qrTokenService).generateQrImage("OC-2026-0001-B04D");
     }
 
+    @Test
+    @DisplayName("GET /api/public/qr/{token}/authenticity debe retornar autenticidad pública")
+    void getPublicAuthenticityShouldReturnTraceability() throws Exception {
+        when(qrTokenService.getPublicAuthenticity("OC-2026-0001-B04D"))
+                .thenReturn(buildAuthenticityResponse());
+
+        mockMvc.perform(get("/api/public/qr/OC-2026-0001-B04D/authenticity"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autenticidad").value("AUTENTICA"))
+                .andExpect(jsonPath("$.mensaje").value("Prenda auténtica verificada por Origin Crow"))
+                .andExpect(jsonPath("$.token").value("OC-2026-0001-B04D"))
+                .andExpect(jsonPath("$.estadoQr").value("ACTIVO"))
+                .andExpect(jsonPath("$.garmentUnitId").value(1))
+                .andExpect(jsonPath("$.productId").value(1))
+                .andExpect(jsonPath("$.collectionId").value(1))
+                .andExpect(jsonPath("$.designId").value(1))
+                .andExpect(jsonPath("$.productionBatchId").value(1))
+                .andExpect(jsonPath("$.productoNombre").value("Camiseta HU14"))
+                .andExpect(jsonPath("$.coleccionNombre").value("Colección HU14"))
+                .andExpect(jsonPath("$.disenoNombre").value("Diseño HU14"));
+
+        Mockito.verify(qrTokenService).getPublicAuthenticity("OC-2026-0001-B04D");
+    }
+
     private QrTokenRequest buildRequest() {
         QrTokenRequest request = new QrTokenRequest();
         request.setGarmentUnitId(1L);
@@ -155,6 +182,44 @@ class QrTokenControllerTest {
                 LocalDateTime.now(),
                 null,
                 3
+        );
+    }
+
+    private QrAuthenticityResponse buildAuthenticityResponse() {
+        return new QrAuthenticityResponse(
+                "AUTENTICA",
+                "Prenda auténtica verificada por Origin Crow",
+
+                1L,
+                "OC-2026-0001-B04D",
+                "http://localhost:8080/api/public/qr/OC-2026-0001-B04D/authenticity",
+                "ACTIVO",
+                1,
+                LocalDateTime.now(),
+                LocalDateTime.now(),
+
+                1L,
+                1L,
+                1L,
+                1L,
+                1L,
+                1,
+                "M",
+                "Negro",
+                "CREADA",
+                "NO_DISPONIBLE",
+                "PRODUCCION",
+
+                "Camiseta HU14",
+                "Camiseta",
+                BigDecimal.valueOf(120000),
+                5,
+
+                "Colección HU14",
+
+                "Diseño HU14",
+                "https://example.com/diseno-hu14.png",
+                "Negro"
         );
     }
 }
