@@ -196,6 +196,21 @@ class GarmentUnitControllerTest {
                 .updateGarmentUnitStatus(anyLong(), any(GarmentUnitUpdateRequest.class));
     }
 
+    @Test
+    @DisplayName("GET /api/garment-units/production-batch/{productionBatchId} debe listar prendas por lote")
+    void getGarmentUnitsByProductionBatchShouldReturnGarmentUnits() throws Exception {
+        when(garmentUnitService.getGarmentUnitsByProductionBatchId(1L))
+                .thenReturn(List.of(buildResponse()));
+
+        mockMvc.perform(get("/api/garment-units/production-batch/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].productionBatchId").value(1))
+                .andExpect(jsonPath("$[0].estadoProduccion").value("CREADA"))
+                .andExpect(jsonPath("$[0].estadoComercial").value("NO_DISPONIBLE"));
+
+        Mockito.verify(garmentUnitService).getGarmentUnitsByProductionBatchId(1L);
+    }
+
     private GarmentUnitRequest buildRequest() {
         GarmentUnitRequest request = new GarmentUnitRequest();
         request.setProductId(1L);

@@ -1,5 +1,7 @@
 package com.origincrow.qrservice.service.impl;
 
+import com.origincrow.qrservice.client.GarmentClient;
+import com.origincrow.qrservice.client.GarmentUnitClientResponse;
 import com.origincrow.qrservice.dto.QrTokenRequest;
 import com.origincrow.qrservice.dto.QrTokenResponse;
 import com.origincrow.qrservice.entity.QrToken;
@@ -30,6 +32,9 @@ class QrTokenServiceImplTest {
 
     @Mock
     private QrTokenRepository qrTokenRepository;
+
+    @Mock
+    private GarmentClient garmentClient;
 
     @InjectMocks
     private QrTokenServiceImpl qrTokenService;
@@ -67,17 +72,18 @@ class QrTokenServiceImplTest {
     }
 
     @Test
-    @DisplayName("No debe generar QR si la prenda ya tiene uno")
+    @DisplayName("Debe lanzar excepción si la prenda ya tiene QR generado")
     void generateQrTokenShouldThrowBusinessExceptionWhenGarmentAlreadyHasQr() {
-        QrTokenRequest request = buildRequest();
+        QrTokenRequest request = new QrTokenRequest();
+        request.setGarmentUnitId(1L);
 
-        when(qrTokenRepository.findByGarmentUnitId(1L)).thenReturn(Optional.of(buildQrToken()));
+        when(garmentClient.getGarmentUnitById(1L)).thenReturn(buildGarmentResponse());
+        when(qrTokenRepository.findByGarmentUnitId(1L))
+                .thenReturn(Optional.of(buildQrToken()));
 
         assertThatThrownBy(() -> qrTokenService.generateQrToken(request))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("La prenda ya tiene un QR generado");
-
-        verify(qrTokenRepository).findByGarmentUnitId(1L);
+                .hasMessageContaining("La prenda ya tiene un código QR asignado");
     }
 
     @Test
@@ -242,5 +248,23 @@ class QrTokenServiceImplTest {
         qrToken.setFechaUltimoEscaneo(null);
         qrToken.setCantidadEscaneos(3);
         return qrToken;
+    }
+
+    private GarmentUnitClientResponse buildGarmentResponse() {
+        return new GarmentUnitClientResponse(
+                1L,
+                1L,
+                1L,
+                null,
+                1L,
+                1,
+                "M",
+                "Negro",
+                "CREADA",
+                "NO_DISPONIBLE",
+                "PRODUCCION",
+                LocalDateTime.now(),
+                LocalDateTime.now()
+        );
     }
 }

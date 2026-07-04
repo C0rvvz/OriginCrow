@@ -72,6 +72,7 @@ services:
       SPRING_DATASOURCE_USERNAME: origin_user
       SPRING_DATASOURCE_PASSWORD: origin123
       APP_PUBLIC_BASE_URL: http://localhost:8080
+      GARMENT_SERVICE_URL: http://garment-service:8083
     depends_on:
       mysql:
         condition: service_healthy

@@ -1,5 +1,11 @@
 package com.origincrow.qrservice.service.impl;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.origincrow.qrservice.client.GarmentClient;
 import com.origincrow.qrservice.dto.QrTokenRequest;
 import com.origincrow.qrservice.dto.QrTokenResponse;
 import com.origincrow.qrservice.entity.QrToken;
@@ -8,20 +14,13 @@ import com.origincrow.qrservice.exception.ResourceNotFoundException;
 import com.origincrow.qrservice.repository.QrTokenRepository;
 import com.origincrow.qrservice.service.interfaces.QrTokenService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.WriterException;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-
-import org.springframework.beans.factory.annotation.Value;
-
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,13 +29,42 @@ import java.util.UUID;
 public class QrTokenServiceImpl implements QrTokenService {
 
     private final QrTokenRepository qrTokenRepository;
+    private final GarmentClient garmentClient;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
 
     @Override
-    public byte[] generateQrImage(String token) {
+    public QrTokenResponse generateQrToken(QrTokenRequest request) {
+        if (request.getGarmentUnitId() == null) {
+            throw new BusinessException("La prenda es obligatoria");
+        }
 
+        garmentClient.getGarmentUnitById(request.getGarmentUnitId());
+
+        if (qrTokenRepository.findByGarmentUnitId(request.getGarmentUnitId()).isPresent()) {
+            throw new BusinessException("La prenda ya tiene un código QR asignado");
+        }
+
+        String token = generateUniqueToken(request.getGarmentUnitId());
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+
+        QrToken qrToken = new QrToken();
+        qrToken.setGarmentUnitId(request.getGarmentUnitId());
+        qrToken.setToken(token);
+        qrToken.setUrlPublica(publicBaseUrl + "/api/public/qr/" + token);
+        qrToken.setEstado("ACTIVO");
+        qrToken.setFechaCreacion(now);
+        qrToken.setFechaUltimoEscaneo(null);
+        qrToken.setCantidadEscaneos(0);
+
+        QrToken savedQrToken = qrTokenRepository.save(qrToken);
+
+        return mapToResponse(savedQrToken);
+    }
+
+    @Override
+    public byte[] generateQrImage(String token) {
         QrToken qrToken = qrTokenRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
 
@@ -55,37 +83,13 @@ public class QrTokenServiceImpl implements QrTokenService {
 
             return outputStream.toByteArray();
 
-        } catch (WriterException | IOException e) {
+        } catch (WriterException | IOException exception) {
             throw new BusinessException("No se pudo generar la imagen del QR");
         }
     }
 
     @Override
-    public QrTokenResponse generateQrToken(QrTokenRequest request) {
-
-        if (qrTokenRepository.findByGarmentUnitId(request.getGarmentUnitId()).isPresent()) {
-            throw new BusinessException("La prenda ya tiene un QR generado");
-        }
-
-        String token = generateUniqueToken(request.getGarmentUnitId());
-
-        QrToken qrToken = new QrToken();
-        qrToken.setGarmentUnitId(request.getGarmentUnitId());
-        qrToken.setToken(token);
-        qrToken.setUrlPublica(publicBaseUrl + "/api/public/qr/" + token);
-        qrToken.setEstado("ACTIVO");
-        qrToken.setFechaCreacion(LocalDateTime.now());
-        qrToken.setFechaUltimoEscaneo(null);
-        qrToken.setCantidadEscaneos(0);
-
-        QrToken savedQrToken = qrTokenRepository.save(qrToken);
-
-        return mapToResponse(savedQrToken);
-    }
-
-    @Override
     public List<QrTokenResponse> getAllQrTokens() {
-
         return qrTokenRepository.findAll()
                 .stream()
                 .map(this::mapToResponse)
@@ -94,7 +98,6 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrTokenResponse getQrTokenById(Long id) {
-
         QrToken qrToken = qrTokenRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
 
@@ -103,7 +106,6 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrTokenResponse getQrTokenByToken(String token) {
-
         QrToken qrToken = qrTokenRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
 
@@ -112,7 +114,6 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrTokenResponse getQrTokenByGarmentUnitId(Long garmentUnitId) {
-
         QrToken qrToken = qrTokenRepository.findByGarmentUnitId(garmentUnitId)
                 .orElseThrow(() -> new ResourceNotFoundException("La prenda no tiene QR generado"));
 
@@ -121,7 +122,6 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrTokenResponse scanQrToken(String token) {
-
         QrToken qrToken = qrTokenRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
 
@@ -130,7 +130,7 @@ public class QrTokenServiceImpl implements QrTokenService {
         }
 
         qrToken.setCantidadEscaneos(qrToken.getCantidadEscaneos() + 1);
-        qrToken.setFechaUltimoEscaneo(LocalDateTime.now());
+        qrToken.setFechaUltimoEscaneo(LocalDateTime.now(ZoneId.systemDefault()));
 
         QrToken updatedQrToken = qrTokenRepository.save(qrToken);
 
@@ -138,7 +138,6 @@ public class QrTokenServiceImpl implements QrTokenService {
     }
 
     private String generateUniqueToken(Long garmentUnitId) {
-
         String token;
 
         do {
@@ -155,7 +154,6 @@ public class QrTokenServiceImpl implements QrTokenService {
     }
 
     private QrTokenResponse mapToResponse(QrToken qrToken) {
-
         return new QrTokenResponse(
                 qrToken.getId(),
                 qrToken.getGarmentUnitId(),
