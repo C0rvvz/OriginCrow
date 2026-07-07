@@ -8,6 +8,7 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
   let garmentUnitId;
   let qrToken;
   let productionStepId;
+  let adminToken;
 
   it("Debe completar el flujo: catálogo, prenda, QR, producción, inventario, venta y reporte", () => {
     cy.request({
@@ -231,8 +232,27 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
 
     cy.then(() => {
       cy.request({
+        method: "POST",
+        url: `${apiUrl}/api/auth/login`,
+        body: {
+          correo: Cypress.env("adminEmail"),
+          password: Cypress.env("adminPassword")
+        }
+      }).then((response) => {
+        expect(response.status).to.eq(200);
+        expect(response.body.token).to.exist;
+
+        adminToken = response.body.token;
+      });
+    });
+
+    cy.then(() => {
+      cy.request({
         method: "GET",
-        url: `${apiUrl}/api/reports/summary`
+        url: `${apiUrl}/api/reports/summary`,
+        headers: {
+          Authorization: `Bearer ${adminToken}`
+        }
       }).then((response) => {
         expect(response.status).to.eq(200);
         expect(response.body.totalVentas).to.be.greaterThan(0);
