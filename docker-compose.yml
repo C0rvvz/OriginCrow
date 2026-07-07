@@ -135,6 +135,7 @@ services:
       PRODUCTION_SERVICE_URL: http://production-service:8085
       QR_SERVICE_URL: http://qr-service:8084
       GARMENT_SERVICE_URL: http://garment-service:8083
+      AUTH_SERVICE_URL: http://auth-service:8081
       APP_JWT_SECRET: originCrowSecretKeyForJwtDevelopment123456789
     depends_on:
       - sales-service

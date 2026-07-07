@@ -1,65 +1,65 @@
 package com.origincrow.reportservice.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 @Service
 public class ReportJwtService {
 
-    @Value("${app.jwt.secret}")
-    private String jwtSecret;
+    private static final String ROLE_PREFIX = "ROLE_";
+
+    private final RestClient restClient;
+
+    @Value("${AUTH_SERVICE_URL:http://localhost:8081}")
+    private String authServiceUrl;
 
     @Value("${reports.allowed-roles:ADMIN,ADMINISTRADOR}")
     private String allowedRoles;
 
+    public ReportJwtService(RestClient.Builder restClientBuilder) {
+        this.restClient = restClientBuilder.build();
+    }
+
     public boolean hasAdministrativeAccess(String token) {
-        List<String> tokenRoles = extractRoles(token);
+        AuthValidationResponse validationResponse = validateTokenWithAuthService(token);
 
-        return tokenRoles.stream()
-                .map(this::normalizeRole)
-                .anyMatch(role -> getAllowedRoles().contains(role));
+        String normalizedRole = normalizeRole(validationResponse.rol());
+
+        return getAllowedRoles().contains(normalizedRole);
     }
 
-    private List<String> extractRoles(String token) {
-        Claims claims = extractClaims(token);
+    private AuthValidationResponse validateTokenWithAuthService(String token) {
+        try {
+            AuthValidationResponse response = restClient.get()
+                    .uri(authServiceUrl + "/api/auth/validate")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .retrieve()
+                    .body(AuthValidationResponse.class);
 
-        List<String> roles = new ArrayList<>();
+            if (response == null || !Boolean.TRUE.equals(response.valid())) {
+                throw new IllegalArgumentException("Token inválido o expirado");
+            }
 
-        addClaimValueToRoles(roles, claims.get("role"));
-        addClaimValueToRoles(roles, claims.get("rol"));
-        addClaimValueToRoles(roles, claims.get("roles"));
-        addClaimValueToRoles(roles, claims.get("authorities"));
+            return response;
 
-        return roles;
-    }
+        } catch (HttpClientErrorException.Unauthorized exception) {
+            throw new IllegalArgumentException("Token inválido o expirado", exception);
 
-    private Claims extractClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
-
-    private SecretKey getSigningKey() {
-        byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
-        return Keys.hmacShaKeyFor(keyBytes);
+        } catch (RestClientException exception) {
+            throw new IllegalArgumentException("No se pudo validar el token", exception);
+        }
     }
 
     private List<String> getAllowedRoles() {
-        return List.of(allowedRoles.split(","))
-                .stream()
+        return Arrays.stream(allowedRoles.split(","))
                 .map(this::normalizeRole)
                 .toList();
     }
@@ -70,37 +70,16 @@ public class ReportJwtService {
         }
 
         return role
-                .replace("ROLE_", "")
+                .replace(ROLE_PREFIX, "")
                 .trim()
                 .toUpperCase(Locale.ROOT);
     }
 
-    @SuppressWarnings("unchecked")
-    private void addClaimValueToRoles(List<String> roles, Object claimValue) {
-        if (claimValue == null) {
-            return;
-        }
-
-        if (claimValue instanceof String role) {
-            roles.add(role);
-            return;
-        }
-
-        if (claimValue instanceof Collection<?> collection) {
-            for (Object item : collection) {
-                addClaimValueToRoles(roles, item);
-            }
-            return;
-        }
-
-        if (claimValue instanceof Map<?, ?> map) {
-            Object authority = map.get("authority");
-            Object role = map.get("role");
-            Object name = map.get("name");
-
-            addClaimValueToRoles(roles, authority);
-            addClaimValueToRoles(roles, role);
-            addClaimValueToRoles(roles, name);
-        }
+    private record AuthValidationResponse(
+            Boolean valid,
+            String correo,
+            String rol,
+            Integer estado
+    ) {
     }
 }
