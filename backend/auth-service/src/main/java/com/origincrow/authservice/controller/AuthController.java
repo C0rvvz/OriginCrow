@@ -22,6 +22,15 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private static final String KEY_MENSAJE = "mensaje";
+    private static final String KEY_ESTADO = "estado";
+    private static final String KEY_VALID = "valid";
+    private static final String BEARER_PREFIX = "Bearer ";
+    private static final String MENSAJE_TOKEN_REQUERIDO = "Token de autorización requerido";
+    private static final String MENSAJE_TOKEN_INVALIDO = "Token inválido, expirado o revocado";
+    private static final int ESTADO_OK = 200;
+    private static final int ESTADO_UNAUTHORIZED = 401;
+
     private final AuthService authService;
     private final JwtService jwtService;
 
@@ -41,32 +50,32 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> logout(
             @RequestHeader(value = "Authorization", required = false) String authorizationHeader
     ) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of(
-                            "mensaje", "Token de autorización requerido",
-                            "estado", 401
+                            KEY_MENSAJE, MENSAJE_TOKEN_REQUERIDO,
+                            KEY_ESTADO, ESTADO_UNAUTHORIZED
                     )
             );
         }
 
-        String token = authorizationHeader.substring(7);
+        String token = authorizationHeader.substring(BEARER_PREFIX.length());
 
         try {
             jwtService.revokeToken(token);
 
             return ResponseEntity.ok(
                     Map.of(
-                            "mensaje", "Sesión cerrada correctamente",
-                            "estado", 200
+                            KEY_MENSAJE, "Sesión cerrada correctamente",
+                            KEY_ESTADO, ESTADO_OK
                     )
             );
 
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of(
-                            "mensaje", "Token inválido o expirado",
-                            "estado", 401
+                            KEY_MENSAJE, "Token inválido o expirado",
+                            KEY_ESTADO, ESTADO_UNAUTHORIZED
                     )
             );
         }
@@ -92,34 +101,34 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> validateToken(
             @RequestHeader(value = "Authorization", required = false) String authorizationHeader
     ) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of(
-                            "valid", false,
-                            "mensaje", "Token de autorización requerido",
-                            "estado", 401
+                            KEY_VALID, false,
+                            KEY_MENSAJE, MENSAJE_TOKEN_REQUERIDO,
+                            KEY_ESTADO, ESTADO_UNAUTHORIZED
                     )
             );
         }
 
-        String token = authorizationHeader.substring(7);
+        String token = authorizationHeader.substring(BEARER_PREFIX.length());
 
         if (!jwtService.isTokenValid(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of(
-                            "valid", false,
-                            "mensaje", "Token inválido, expirado o revocado",
-                            "estado", 401
+                            KEY_VALID, false,
+                            KEY_MENSAJE, MENSAJE_TOKEN_INVALIDO,
+                            KEY_ESTADO, ESTADO_UNAUTHORIZED
                     )
             );
         }
 
         return ResponseEntity.ok(
                 Map.of(
-                        "valid", true,
+                        KEY_VALID, true,
                         "correo", jwtService.extractCorreo(token),
                         "rol", jwtService.extractRol(token),
-                        "estado", 200
+                        KEY_ESTADO, ESTADO_OK
                 )
         );
     }
