@@ -15,6 +15,7 @@ import com.origincrow.authservice.dto.MeResponse;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PostMapping;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -113,7 +114,7 @@ public class AuthController {
 
         String token = authorizationHeader.substring(BEARER_PREFIX.length());
 
-        if (!jwtService.isTokenValid(token)) {
+        if (!jwtService.isTokenValid(token) || !authService.isUserActive(jwtService.extractCorreo(token))) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of(
                             KEY_VALID, false,
@@ -123,14 +124,14 @@ public class AuthController {
             );
         }
 
-        return ResponseEntity.ok(
-                Map.of(
-                        KEY_VALID, true,
-                        "correo", jwtService.extractCorreo(token),
-                        "rol", jwtService.extractRol(token),
-                        KEY_ESTADO, ESTADO_OK
-                )
-        );
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put(KEY_VALID, true);
+        body.put("userId", jwtService.extractUserId(token));
+        body.put("correo", jwtService.extractCorreo(token));
+        body.put("rol", jwtService.extractRol(token));
+        body.put(KEY_ESTADO, ESTADO_OK);
+
+        return ResponseEntity.ok(body);
     }
 
     @GetMapping("/admin-test")

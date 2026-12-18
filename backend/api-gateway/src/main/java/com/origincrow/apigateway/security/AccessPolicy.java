@@ -1,0 +1,121 @@
+package com.origincrow.apigateway.security;
+
+import org.springframework.http.HttpMethod;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static com.origincrow.apigateway.security.Roles.ADMINISTRADOR;
+import static com.origincrow.apigateway.security.Roles.CALIDAD;
+import static com.origincrow.apigateway.security.Roles.PRODUCCION;
+import static com.origincrow.apigateway.security.Roles.STAFF;
+import static com.origincrow.apigateway.security.Roles.TIENDA_FISICA;
+import static org.springframework.http.HttpMethod.DELETE;
+import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.PATCH;
+import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
+
+/**
+ * Tabla central de permisos del API Gateway (HU19).
+ * Las reglas se evalúan en orden: gana la primera que coincide.
+ * Si ninguna coincide, la petición se rechaza (denegar por defecto).
+ */
+@Component
+public class AccessPolicy {
+
+    public enum Decision {
+        ALLOW,
+        UNAUTHENTICATED,
+        FORBIDDEN
+    }
+
+    private static final Set<String> ADMIN = Set.of(ADMINISTRADOR);
+    private static final Set<String> ADMIN_PRODUCCION = Set.of(ADMINISTRADOR, PRODUCCION);
+    private static final Set<String> ADMIN_TIENDA = Set.of(ADMINISTRADOR, TIENDA_FISICA);
+    private static final Set<String> PRODUCCION_LECTURA = Set.of(ADMINISTRADOR, PRODUCCION, CALIDAD);
+    private static final Set<String> MOVIMIENTOS = Set.of(ADMINISTRADOR, PRODUCCION, TIENDA_FISICA);
+
+    private final List<AccessRule> rules = List.of(
+            // ---------- Autenticación ----------
+            AccessRule.publicAccess("/api/auth/register", POST),
+            AccessRule.publicAccess("/api/auth/login", POST),
+            AccessRule.authenticated("/api/auth/logout", POST),
+            AccessRule.authenticated("/api/auth/me", GET),
+            AccessRule.authenticated("/api/auth/validate", GET),
+            AccessRule.roles("/api/auth/users/**", ADMIN),
+            AccessRule.roles("/api/auth/admin-test", ADMIN, GET),
+
+            // ---------- Catálogo: lectura pública, escritura solo administrador ----------
+            AccessRule.publicAccess("/api/collections/**", GET),
+            AccessRule.publicAccess("/api/designs/**", GET),
+            AccessRule.publicAccess("/api/products/**", GET),
+            AccessRule.roles("/api/collections/**", ADMIN, POST, PUT, PATCH, DELETE),
+            AccessRule.roles("/api/designs/**", ADMIN, POST, PUT, PATCH, DELETE),
+            AccessRule.roles("/api/products/**", ADMIN, POST, PUT, PATCH, DELETE),
+
+            // ---------- Ficha pública del QR (HU7, HU20) ----------
+            AccessRule.publicAccess("/api/public/qr/**", GET),
+
+            // ---------- Prendas individuales ----------
+            AccessRule.roles("/api/garment-units/{id}/status", STAFF, PATCH),
+            AccessRule.roles("/api/garment-units/**", ADMIN_PRODUCCION, POST),
+            AccessRule.roles("/api/garment-units/**", STAFF, GET),
+
+            // ---------- QR interno ----------
+            AccessRule.roles("/api/qr-tokens/**", ADMIN_PRODUCCION, POST),
+            AccessRule.roles("/api/qr-tokens/**", STAFF, GET),
+
+            // ---------- Producción ----------
+            AccessRule.roles("/api/production-batches/**", PRODUCCION_LECTURA, GET),
+            AccessRule.roles("/api/production-batches/**", ADMIN_PRODUCCION, POST, PUT, PATCH, DELETE),
+            AccessRule.roles("/api/production-steps/**", PRODUCCION_LECTURA, GET),
+            AccessRule.roles("/api/production-steps/**", ADMIN_PRODUCCION, POST, PUT, PATCH, DELETE),
+
+            // ---------- Inventario ----------
+            AccessRule.roles("/api/inventory-movements/**", STAFF, GET),
+            AccessRule.roles("/api/inventory-movements/**", MOVIMIENTOS, POST),
+
+            // ---------- Ventas ----------
+            AccessRule.rolesOrOwner("/api/sales/customer/{customerId}", "customerId", ADMIN_TIENDA, GET),
+            AccessRule.roles("/api/sales/**", ADMIN_TIENDA, GET, POST),
+
+            // ---------- Reportes ----------
+            AccessRule.rolesOrOwner("/api/reports/customer-profile/{customerId}", "customerId", ADMIN, GET),
+            AccessRule.roles("/api/reports/**", ADMIN, GET)
+    );
+
+    public Optional<AccessRule> findRule(HttpMethod method, String path) {
+        return rules.stream()
+                .filter(rule -> rule.matches(method, path))
+                .findFirst();
+    }
+
+    public Decision authorize(AccessRule rule, AuthenticatedUser user, String path) {
+        if (rule.level() == AccessRule.AccessLevel.PUBLIC) {
+            return Decision.ALLOW;
+        }
+
+        if (user == null) {
+            return Decision.UNAUTHENTICATED;
+        }
+
+        if (rule.level() == AccessRule.AccessLevel.AUTHENTICATED) {
+            return Decision.ALLOW;
+        }
+
+        if (rule.roles().contains(user.rol())) {
+            return Decision.ALLOW;
+        }
+
+        String ownerValue = rule.extractOwnerValue(path);
+
+        if (ownerValue != null && user.userId() != null && ownerValue.equals(String.valueOf(user.userId()))) {
+            return Decision.ALLOW;
+        }
+
+        return Decision.FORBIDDEN;
+    }
+}

@@ -3,16 +3,17 @@ services:
     image: mysql:8.0
     container_name: origin-crow-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: root123
-      MYSQL_USER: origin_user
-      MYSQL_PASSWORD: origin123
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
-      - "3306:3306"
+      # Solo accesible desde tu propio PC (para DBeaver/Workbench), nunca desde la red.
+      - "127.0.0.1:3306:3306"
     volumes:
       - origin_mysql_data:/var/lib/mysql
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./database/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -21,15 +22,15 @@ services:
     build:
       context: ./backend/auth-service
     container_name: auth-service
-    ports:
-      - "8081:8081"
     environment:
-      APP_JWT_SECRET: originCrowSecretKeyForJwtDevelopment123456789
-      JWT_SECRET: origin-crow-secret-key-origin-crow-secret-key-2026
+      APP_JWT_SECRET: ${APP_JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_NOMBRE: ${ADMIN_NOMBRE:-Administrador Origin Crow}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_auth_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: origin_user
-      SPRING_DATASOURCE_PASSWORD: origin123
-      APP_JWT_EXPIRATION_MS: 86400000
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      APP_JWT_EXPIRATION_MS: ${APP_JWT_EXPIRATION_MS:-28800000}
     depends_on:
       mysql:
         condition: service_healthy
@@ -38,12 +39,10 @@ services:
     build:
       context: ./backend/catalog-service
     container_name: catalog-service
-    ports:
-      - "8082:8082"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_catalog_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: origin_user
-      SPRING_DATASOURCE_PASSWORD: origin123
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
@@ -52,12 +51,10 @@ services:
     build:
       context: ./backend/garment-service
     container_name: garment-service
-    ports:
-      - "8083:8083"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_garment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: origin_user
-      SPRING_DATASOURCE_PASSWORD: origin123
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
@@ -66,13 +63,11 @@ services:
     build:
       context: ./backend/qr-service
     container_name: qr-service
-    ports:
-      - "8084:8084"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_qr_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: origin_user
-      SPRING_DATASOURCE_PASSWORD: origin123
-      APP_PUBLIC_BASE_URL: http://localhost:8080
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      APP_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
       CATALOG_SERVICE_URL: http://catalog-service:8082
       GARMENT_SERVICE_URL: http://garment-service:8083
     depends_on:
@@ -80,31 +75,31 @@ services:
         condition: service_healthy
 
   production-service:
-    build: ./backend/production-service
+    build:
+      context: ./backend/production-service
     container_name: production-service
-    ports:
-      - "8085:8085"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_production_db
-      SPRING_DATASOURCE_USERNAME: origin_user
-      SPRING_DATASOURCE_PASSWORD: origin123
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_production_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
       CATALOG_SERVICE_URL: http://catalog-service:8082
       GARMENT_SERVICE_URL: http://garment-service:8083
     depends_on:
-      - mysql
-      - catalog-service
-      - garment-service
+      mysql:
+        condition: service_healthy
+      catalog-service:
+        condition: service_started
+      garment-service:
+        condition: service_started
 
   inventory-service:
     build:
       context: ./backend/inventory-service
     container_name: inventory-service
-    ports:
-      - "8086:8086"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: origin_user
-      SPRING_DATASOURCE_PASSWORD: origin123
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
@@ -113,12 +108,10 @@ services:
     build:
       context: ./backend/sales-service
     container_name: sales-service
-    ports:
-      - "8087:8087"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_sales_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: origin_user
-      SPRING_DATASOURCE_PASSWORD: origin123
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
@@ -127,8 +120,6 @@ services:
     build:
       context: ./backend/report-service
     container_name: report-service
-    ports:
-      - "8088:8088"
     environment:
       SALES_SERVICE_URL: http://sales-service:8087
       INVENTORY_SERVICE_URL: http://inventory-service:8086
@@ -136,7 +127,6 @@ services:
       QR_SERVICE_URL: http://qr-service:8084
       GARMENT_SERVICE_URL: http://garment-service:8083
       AUTH_SERVICE_URL: http://auth-service:8081
-      APP_JWT_SECRET: originCrowSecretKeyForJwtDevelopment123456789
     depends_on:
       - sales-service
       - inventory-service
@@ -148,6 +138,7 @@ services:
       context: ./backend/api-gateway
     container_name: api-gateway
     ports:
+      # Única puerta de entrada al backend.
       - "8080:8080"
     environment:
       AUTH_SERVICE_URL: http://auth-service:8081
@@ -158,6 +149,7 @@ services:
       INVENTORY_SERVICE_URL: http://inventory-service:8086
       SALES_SERVICE_URL: http://sales-service:8087
       REPORT_SERVICE_URL: http://report-service:8088
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
     depends_on:
       - auth-service
       - catalog-service

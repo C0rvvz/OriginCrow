@@ -14,6 +14,7 @@ describe("Origin Crow - Flujo end-to-end de autenticación", () => {
     cy.request({
       method: "POST",
       url: `${apiUrl}/api/auth/register`,
+      anonymous: true,
       body: user
     }).then((response) => {
       expect(response.status).to.eq(200);
@@ -27,6 +28,7 @@ describe("Origin Crow - Flujo end-to-end de autenticación", () => {
     cy.request({
       method: "POST",
       url: `${apiUrl}/api/auth/login`,
+      anonymous: true,
       body: {
         correo: user.correo,
         password: user.password
@@ -43,6 +45,7 @@ describe("Origin Crow - Flujo end-to-end de autenticación", () => {
     cy.request({
       method: "POST",
       url: `${apiUrl}/api/auth/login`,
+      anonymous: true,
       failOnStatusCode: false,
       body: {
         correo: `usuario.inexistente.${timestamp}@origincrow.com`,

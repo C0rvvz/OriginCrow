@@ -87,6 +87,10 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidCredentialsException("Correo o contraseña incorrectos");
         }
 
+        if ("INACTIVO".equalsIgnoreCase(user.getEstado())) {
+            throw new InvalidCredentialsException("El usuario está inactivo. Contacte al administrador");
+        }
+
         String rol = userRoleRepository.findByUser_Id(user.getId())
                 .stream()
                 .findFirst()
@@ -102,5 +106,12 @@ public class AuthServiceImpl implements AuthService {
                 user.getCorreo(),
                 rol
         );
+    }
+
+    @Override
+    public boolean isUserActive(String correo) {
+        return appUserRepository.findByCorreo(correo)
+                .map(user -> !"INACTIVO".equalsIgnoreCase(user.getEstado()))
+                .orElse(false);
     }
 }

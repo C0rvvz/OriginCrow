@@ -234,6 +234,37 @@ class AuthServiceImplTest {
         verify(jwtService).generateToken(user, "CLIENTE");
     }
 
+    @Test
+    @DisplayName("Debe rechazar login de un usuario inactivo")
+    void loginShouldRejectInactiveUser() {
+        LoginRequest request = buildLoginRequest();
+        AppUser user = buildUserWithEncryptedPassword("Password123");
+        user.setEstado("INACTIVO");
+
+        when(appUserRepository.findByCorreo("cliente@origincrow.com"))
+                .thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOf(InvalidCredentialsException.class)
+                .hasMessageContaining("inactivo");
+    }
+
+    @Test
+    @DisplayName("isUserActive distingue usuarios activos, inactivos e inexistentes")
+    void isUserActiveShouldCheckEstado() {
+        AppUser activo = buildUserWithEncryptedPassword("Password123");
+        AppUser inactivo = buildUserWithEncryptedPassword("Password123");
+        inactivo.setEstado("INACTIVO");
+
+        when(appUserRepository.findByCorreo("activo@origincrow.com")).thenReturn(Optional.of(activo));
+        when(appUserRepository.findByCorreo("inactivo@origincrow.com")).thenReturn(Optional.of(inactivo));
+        when(appUserRepository.findByCorreo("nadie@origincrow.com")).thenReturn(Optional.empty());
+
+        assertThat(authService.isUserActive("activo@origincrow.com")).isTrue();
+        assertThat(authService.isUserActive("inactivo@origincrow.com")).isFalse();
+        assertThat(authService.isUserActive("nadie@origincrow.com")).isFalse();
+    }
+
     private RegisterRequest buildRegisterRequest() {
         RegisterRequest request = new RegisterRequest();
         request.setNombre("Juan Cliente");

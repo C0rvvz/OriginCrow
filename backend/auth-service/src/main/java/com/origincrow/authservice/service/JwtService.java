@@ -54,6 +54,11 @@ public class JwtService {
         return extractAllClaims(token).get("rol", String.class);
     }
 
+    public Long extractUserId(String token) {
+        Object userId = extractAllClaims(token).get("userId");
+        return userId instanceof Number number ? number.longValue() : null;
+    }
+
     public boolean isTokenValid(String token) {
         try {
             return !isTokenExpired(token) && !isTokenRevoked(token);

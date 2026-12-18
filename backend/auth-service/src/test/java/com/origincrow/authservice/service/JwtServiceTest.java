@@ -43,6 +43,7 @@ class JwtServiceTest {
         assertThat(token).isNotBlank();
         assertThat(jwtService.extractCorreo(token)).isEqualTo("admin@origincrow.com");
         assertThat(jwtService.extractRol(token)).isEqualTo("ADMINISTRADOR");
+        assertThat(jwtService.extractUserId(token)).isEqualTo(1L);
         assertThat(jwtService.isTokenValid(token)).isTrue();
     }
 

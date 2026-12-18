@@ -107,4 +107,34 @@ class AuthControllerTest {
                 "CLIENTE"
         );
     }
+
+    @Test
+    @DisplayName("GET /api/auth/validate devuelve userId, correo y rol")
+    void validateShouldReturnUserData() throws Exception {
+        when(jwtService.isTokenValid("token-ok")).thenReturn(true);
+        when(jwtService.extractCorreo("token-ok")).thenReturn("cliente@origincrow.com");
+        when(jwtService.extractRol("token-ok")).thenReturn("CLIENTE");
+        when(jwtService.extractUserId("token-ok")).thenReturn(7L);
+        when(authService.isUserActive("cliente@origincrow.com")).thenReturn(true);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/auth/validate")
+                        .header("Authorization", "Bearer token-ok"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.userId").value(7))
+                .andExpect(jsonPath("$.rol").value("CLIENTE"));
+    }
+
+    @Test
+    @DisplayName("GET /api/auth/validate rechaza tokens de usuarios inactivos")
+    void validateShouldRejectInactiveUser() throws Exception {
+        when(jwtService.isTokenValid("token-inactivo")).thenReturn(true);
+        when(jwtService.extractCorreo("token-inactivo")).thenReturn("ex@origincrow.com");
+        when(authService.isUserActive("ex@origincrow.com")).thenReturn(false);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/auth/validate")
+                        .header("Authorization", "Bearer token-inactivo"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.valid").value(false));
+    }
 }
