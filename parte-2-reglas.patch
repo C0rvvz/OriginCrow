@@ -1,0 +1,4290 @@
+diff --git a/README.md b/README.md
+index 9dd7aa8..3886d9e 100644
+--- a/README.md
++++ b/README.md
+@@ -38,15 +38,34 @@ y aplica los permisos por rol definidos en
+ | Visitante | Catálogo, ficha pública del QR, registro e inicio de sesión |
+ | `CLIENTE` | Lo anterior + sus propias compras y su perfil |
+ | `PRODUCCION` | Prendas, QR, lotes y checklist de producción |
+-| `CALIDAD` | Consulta de prendas y producción, cambio de estado de prendas |
++| `CALIDAD` | Consulta de prendas y producción, revisiones de control de calidad |
+ | `TIENDA_FISICA` | Inventario, movimientos y ventas físicas |
+ | `ADMINISTRADOR` | Todo, incluidos usuarios, roles y reportes |
+ 
+ Los empleados se crean desde `POST /api/auth/users` (solo administrador).
+ Las rutas que no aparecen en la tabla de permisos se rechazan por defecto.
+ 
++## Ciclo de vida de una prenda
++
++```
++CREADA ──(finalizar producción)──▶ EN_PRODUCCION ──▶ EN_CALIDAD ──(revisión)──▶ APROBADA
++                                         ▲                               └──▶ RECHAZADA ─┐
++                                         └──────────────(corregir y finalizar de nuevo)──┘
++```
++
++| Paso | Endpoint | Regla |
++|---|---|---|
++| Checklist | `POST /api/production-steps` | Los pasos son obligatorios salvo `"obligatorio": false` |
++| Finalizar producción (HU14) | `POST /api/production-steps/garment-unit/{id}/finish` | Falla si queda algún paso obligatorio pendiente |
++| Control de calidad (HU15) | `POST /api/quality-reviews` | Solo prendas `EN_CALIDAD`; si un punto falla se rechaza y la observación es obligatoria |
++| Movimiento de inventario (HU16) | `POST /api/inventory-movements` | El origen debe ser la ubicación real; `DISPONIBLE` solo para prendas `APROBADA` |
++| Venta física (HU17) | `POST /api/sales` | La prenda debe estar `DISPONIBLE` en `TIENDA_FISICA`; se marca `VENDIDA` de forma atómica (no se puede vender dos veces) |
++
++El cambio manual de estado (`PATCH /api/garment-units/{id}/status`) queda solo para el administrador
++y también respeta estas transiciones.
++
+ ## Pruebas
+ 
+-- Backend: `mvn test` dentro de cada servicio.
++- Backend: `.\mvnw.cmd test` dentro de cada servicio (Windows). Usan H2 en memoria, no necesitan Docker.
+ - Cypress: copia `frontend/cypress.env.example.json` como `frontend/cypress.env.json`
+   con las credenciales del administrador del `.env` y ejecuta `npm run cy:run`.
+diff --git a/backend/api-gateway/src/main/java/com/origincrow/apigateway/security/AccessPolicy.java b/backend/api-gateway/src/main/java/com/origincrow/apigateway/security/AccessPolicy.java
+index 696649d..2a98bcc 100644
+--- a/backend/api-gateway/src/main/java/com/origincrow/apigateway/security/AccessPolicy.java
++++ b/backend/api-gateway/src/main/java/com/origincrow/apigateway/security/AccessPolicy.java
+@@ -35,6 +35,7 @@ public class AccessPolicy {
+     private static final Set<String> ADMIN = Set.of(ADMINISTRADOR);
+     private static final Set<String> ADMIN_PRODUCCION = Set.of(ADMINISTRADOR, PRODUCCION);
+     private static final Set<String> ADMIN_TIENDA = Set.of(ADMINISTRADOR, TIENDA_FISICA);
++    private static final Set<String> ADMIN_CALIDAD = Set.of(ADMINISTRADOR, CALIDAD);
+     private static final Set<String> PRODUCCION_LECTURA = Set.of(ADMINISTRADOR, PRODUCCION, CALIDAD);
+     private static final Set<String> MOVIMIENTOS = Set.of(ADMINISTRADOR, PRODUCCION, TIENDA_FISICA);
+ 
+@@ -60,8 +61,11 @@ public class AccessPolicy {
+             AccessRule.publicAccess("/api/public/qr/**", GET),
+ 
+             // ---------- Prendas individuales ----------
+-            AccessRule.roles("/api/garment-units/{id}/status", STAFF, PATCH),
+-            AccessRule.roles("/api/garment-units/**", ADMIN_PRODUCCION, POST),
++            // El cambio manual de estado es solo para correcciones del administrador;
++            // el flujo normal cambia estados desde producción, calidad, inventario y ventas.
++            // /{id}/sell y /{id}/release-sale son internas: no tienen regla y quedan bloqueadas.
++            AccessRule.roles("/api/garment-units/{id}/status", ADMIN, PATCH),
++            AccessRule.roles("/api/garment-units", ADMIN_PRODUCCION, POST),
+             AccessRule.roles("/api/garment-units/**", STAFF, GET),
+ 
+             // ---------- QR interno ----------
+@@ -74,6 +78,10 @@ public class AccessPolicy {
+             AccessRule.roles("/api/production-steps/**", PRODUCCION_LECTURA, GET),
+             AccessRule.roles("/api/production-steps/**", ADMIN_PRODUCCION, POST, PUT, PATCH, DELETE),
+ 
++            // ---------- Control de calidad (HU15) ----------
++            AccessRule.roles("/api/quality-reviews/**", STAFF, GET),
++            AccessRule.roles("/api/quality-reviews", ADMIN_CALIDAD, POST),
++
+             // ---------- Inventario ----------
+             AccessRule.roles("/api/inventory-movements/**", STAFF, GET),
+             AccessRule.roles("/api/inventory-movements/**", MOVIMIENTOS, POST),
+diff --git a/backend/api-gateway/src/main/resources/application.yml b/backend/api-gateway/src/main/resources/application.yml
+index 9fae5bc..fb05d75 100644
+--- a/backend/api-gateway/src/main/resources/application.yml
++++ b/backend/api-gateway/src/main/resources/application.yml
+@@ -40,7 +40,7 @@ spring:
+             - id: production-service
+               uri: ${PRODUCTION_SERVICE_URL:http://localhost:8085}
+               predicates:
+-                - Path=/api/production-steps/**,/api/production-batches/**
++                - Path=/api/production-steps/**,/api/production-batches/**,/api/quality-reviews/**
+ 
+             - id: inventory-service
+               uri: ${INVENTORY_SERVICE_URL:http://localhost:8086}
+@@ -58,6 +58,10 @@ spring:
+                 - Path=/api/reports/**
+ server:
+   port: 8080
++  servlet:
++    encoding:
++      charset: UTF-8
++      force: true
+ 
+ app:
+   cors:
+diff --git a/backend/api-gateway/src/test/java/com/origincrow/apigateway/security/AccessPolicyTest.java b/backend/api-gateway/src/test/java/com/origincrow/apigateway/security/AccessPolicyTest.java
+index c14d215..c7e4e87 100644
+--- a/backend/api-gateway/src/test/java/com/origincrow/apigateway/security/AccessPolicyTest.java
++++ b/backend/api-gateway/src/test/java/com/origincrow/apigateway/security/AccessPolicyTest.java
+@@ -64,7 +64,7 @@ class AccessPolicyTest {
+     void storePermissions() {
+         assertThat(decide(HttpMethod.POST, "/api/sales", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+         assertThat(decide(HttpMethod.POST, "/api/inventory-movements", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+-        assertThat(decide(HttpMethod.PATCH, "/api/garment-units/9/status", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
++        assertThat(decide(HttpMethod.PATCH, "/api/garment-units/9/status", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+         assertThat(decide(HttpMethod.POST, "/api/garment-units", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+     }
+ 
+@@ -93,4 +93,23 @@ class AccessPolicyTest {
+         assertThat(policy.findRule(HttpMethod.DELETE, "/api/sales/3")).isEmpty();
+         assertThat(policy.findRule(HttpMethod.POST, "/api/public/qr/abc")).isEmpty();
+     }
++
++    @Test
++    @DisplayName("Las rutas internas de venta de prendas no se exponen por el gateway")
++    void internalGarmentSaleRoutesAreBlocked() {
++        assertThat(policy.findRule(HttpMethod.POST, "/api/garment-units/5/sell")).isEmpty();
++        assertThat(policy.findRule(HttpMethod.POST, "/api/garment-units/5/release-sale")).isEmpty();
++        assertThat(decide(HttpMethod.PATCH, "/api/garment-units/5/status", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
++    }
++
++    @Test
++    @DisplayName("Solo calidad o administrador registran revisiones de calidad")
++    void qualityReviewPermissions() {
++        AuthenticatedUser calidad = new AuthenticatedUser(4L, "calidad@origincrow.co", Roles.CALIDAD);
++
++        assertThat(decide(HttpMethod.POST, "/api/quality-reviews", calidad)).isEqualTo(AccessPolicy.Decision.ALLOW);
++        assertThat(decide(HttpMethod.POST, "/api/quality-reviews", PRODUCCION)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
++        assertThat(decide(HttpMethod.GET, "/api/quality-reviews/garment-unit/3", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
++        assertThat(decide(HttpMethod.GET, "/api/quality-reviews", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
++    }
+ }
+diff --git a/backend/auth-service/pom.xml b/backend/auth-service/pom.xml
+index 87fd362..3e3901a 100644
+--- a/backend/auth-service/pom.xml
++++ b/backend/auth-service/pom.xml
+@@ -57,6 +57,11 @@
+ 			<artifactId>lombok</artifactId>
+ 			<optional>true</optional>
+ 		</dependency>
++		<dependency>
++			<groupId>com.h2database</groupId>
++			<artifactId>h2</artifactId>
++			<scope>test</scope>
++		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-test</artifactId>
+diff --git a/backend/auth-service/src/main/java/com/origincrow/authservice/exception/GlobalExceptionHandler.java b/backend/auth-service/src/main/java/com/origincrow/authservice/exception/GlobalExceptionHandler.java
+index b8e1be2..9213621 100644
+--- a/backend/auth-service/src/main/java/com/origincrow/authservice/exception/GlobalExceptionHandler.java
++++ b/backend/auth-service/src/main/java/com/origincrow/authservice/exception/GlobalExceptionHandler.java
+@@ -1,5 +1,7 @@
+ package com.origincrow.authservice.exception;
+ 
++import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
++import org.springframework.http.converter.HttpMessageNotReadableException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+@@ -76,6 +78,30 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+     }
+ 
++    @ExceptionHandler(HttpMessageNotReadableException.class)
++    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El cuerpo de la petición no es un JSON válido o tiene un formato incorrecto",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
++    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El parámetro '" + ex.getName() + "' tiene un valor no válido",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+ 
+diff --git a/backend/auth-service/src/main/resources/application.properties b/backend/auth-service/src/main/resources/application.properties
+index 9202a17..40518be 100644
+--- a/backend/auth-service/src/main/resources/application.properties
++++ b/backend/auth-service/src/main/resources/application.properties
+@@ -17,3 +17,7 @@ app.jwt.expiration-ms=${APP_JWT_EXPIRATION_MS:86400000}
+ app.admin.email=${ADMIN_EMAIL:}
+ app.admin.password=${ADMIN_PASSWORD:}
+ app.admin.nombre=${ADMIN_NOMBRE:Administrador Origin Crow}
++
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
+diff --git a/backend/auth-service/src/test/resources/config/application.properties b/backend/auth-service/src/test/resources/config/application.properties
+new file mode 100644
+index 0000000..28dcd31
+--- /dev/null
++++ b/backend/auth-service/src/test/resources/config/application.properties
+@@ -0,0 +1,8 @@
++# Configuración solo para pruebas: base de datos en memoria, sin depender de MySQL ni Docker.
++spring.datasource.url=jdbc:h2:mem:auth_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
++spring.jpa.hibernate.ddl-auto=create-drop
++spring.jpa.show-sql=false
+diff --git a/backend/catalog-service/pom.xml b/backend/catalog-service/pom.xml
+index e0b51d0..6ac994f 100644
+--- a/backend/catalog-service/pom.xml
++++ b/backend/catalog-service/pom.xml
+@@ -53,6 +53,11 @@
+ 			<artifactId>lombok</artifactId>
+ 			<optional>true</optional>
+ 		</dependency>
++		<dependency>
++			<groupId>com.h2database</groupId>
++			<artifactId>h2</artifactId>
++			<scope>test</scope>
++		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-test</artifactId>
+diff --git a/backend/catalog-service/src/main/java/com/origincrow/catalogservice/exception/GlobalExceptionHandler.java b/backend/catalog-service/src/main/java/com/origincrow/catalogservice/exception/GlobalExceptionHandler.java
+index b144da9..3f34c7b 100644
+--- a/backend/catalog-service/src/main/java/com/origincrow/catalogservice/exception/GlobalExceptionHandler.java
++++ b/backend/catalog-service/src/main/java/com/origincrow/catalogservice/exception/GlobalExceptionHandler.java
+@@ -1,5 +1,7 @@
+ package com.origincrow.catalogservice.exception;
+ 
++import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
++import org.springframework.http.converter.HttpMessageNotReadableException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+@@ -52,6 +54,30 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+     }
+ 
++    @ExceptionHandler(HttpMessageNotReadableException.class)
++    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El cuerpo de la petición no es un JSON válido o tiene un formato incorrecto",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
++    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El parámetro '" + ex.getName() + "' tiene un valor no válido",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+ 
+diff --git a/backend/catalog-service/src/main/resources/application.properties b/backend/catalog-service/src/main/resources/application.properties
+index 30dccf6..27aae59 100644
+--- a/backend/catalog-service/src/main/resources/application.properties
++++ b/backend/catalog-service/src/main/resources/application.properties
+@@ -9,4 +9,7 @@ spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:origin123}
+ spring.jpa.hibernate.ddl-auto=update
+ spring.jpa.show-sql=true
+ spring.jpa.properties.hibernate.format_sql=true
+-spring.jpa.open-in-view=false
+\ No newline at end of file
++spring.jpa.open-in-view=false
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
+diff --git a/backend/catalog-service/src/test/resources/config/application.properties b/backend/catalog-service/src/test/resources/config/application.properties
+new file mode 100644
+index 0000000..54604bb
+--- /dev/null
++++ b/backend/catalog-service/src/test/resources/config/application.properties
+@@ -0,0 +1,8 @@
++# Configuración solo para pruebas: base de datos en memoria, sin depender de MySQL ni Docker.
++spring.datasource.url=jdbc:h2:mem:catalog_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
++spring.jpa.hibernate.ddl-auto=create-drop
++spring.jpa.show-sql=false
+diff --git a/backend/garment-service/pom.xml b/backend/garment-service/pom.xml
+index d830e3e..14875c7 100644
+--- a/backend/garment-service/pom.xml
++++ b/backend/garment-service/pom.xml
+@@ -53,6 +53,11 @@
+ 			<artifactId>lombok</artifactId>
+ 			<optional>true</optional>
+ 		</dependency>
++		<dependency>
++			<groupId>com.h2database</groupId>
++			<artifactId>h2</artifactId>
++			<scope>test</scope>
++		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-test</artifactId>
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/controller/GarmentUnitController.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/controller/GarmentUnitController.java
+index e0318b7..ae0f38d 100644
+--- a/backend/garment-service/src/main/java/com/origincrow/garmentservice/controller/GarmentUnitController.java
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/controller/GarmentUnitController.java
+@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.annotation.*;
+ import com.origincrow.garmentservice.dto.GarmentUnitUpdateRequest;
++import com.origincrow.garmentservice.dto.SaleTransitionRequest;
+ 
+ import java.util.List;
+ 
+@@ -82,4 +83,22 @@ public class GarmentUnitController {
+         GarmentUnitResponse response = garmentUnitService.updateGarmentUnitStatus(id, request);
+         return ResponseEntity.ok(response);
+     }
+-}
+\ No newline at end of file
++
++    /** Uso interno de sales-service. El API Gateway no expone esta ruta. */
++    @PostMapping("/{id}/sell")
++    public ResponseEntity<GarmentUnitResponse> markAsSold(
++            @PathVariable Long id,
++            @Valid @RequestBody SaleTransitionRequest request
++    ) {
++        return ResponseEntity.ok(garmentUnitService.markAsSold(id, request.canalVenta()));
++    }
++
++    /** Uso interno de sales-service para deshacer una venta que no se pudo registrar. */
++    @PostMapping("/{id}/release-sale")
++    public ResponseEntity<GarmentUnitResponse> releaseSale(
++            @PathVariable Long id,
++            @Valid @RequestBody SaleTransitionRequest request
++    ) {
++        return ResponseEntity.ok(garmentUnitService.releaseSale(id, request.canalVenta()));
++    }
++}
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/dto/SaleTransitionRequest.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/dto/SaleTransitionRequest.java
+new file mode 100644
+index 0000000..6a561f7
+--- /dev/null
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/dto/SaleTransitionRequest.java
+@@ -0,0 +1,13 @@
++package com.origincrow.garmentservice.dto;
++
++import jakarta.validation.constraints.NotBlank;
++
++/**
++ * Petición interna (sales-service -> garment-service) para marcar o liberar una venta.
++ * No es accesible desde el API Gateway.
++ */
++public record SaleTransitionRequest(
++        @NotBlank(message = "El canal de venta es obligatorio")
++        String canalVenta
++) {
++}
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/exception/GlobalExceptionHandler.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/exception/GlobalExceptionHandler.java
+index 2f0995c..f8066a7 100644
+--- a/backend/garment-service/src/main/java/com/origincrow/garmentservice/exception/GlobalExceptionHandler.java
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/exception/GlobalExceptionHandler.java
+@@ -1,5 +1,7 @@
+ package com.origincrow.garmentservice.exception;
+ 
++import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
++import org.springframework.http.converter.HttpMessageNotReadableException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+@@ -40,6 +42,42 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+     }
+ 
++    @ExceptionHandler(BusinessException.class)
++    public ResponseEntity<ErrorResponse> handleBusiness(BusinessException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                ex.getMessage(),
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(HttpMessageNotReadableException.class)
++    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El cuerpo de la petición no es un JSON válido o tiene un formato incorrecto",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
++    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El parámetro '" + ex.getName() + "' tiene un valor no válido",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+ 
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/repository/GarmentUnitRepository.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/repository/GarmentUnitRepository.java
+index e327301..1c06656 100644
+--- a/backend/garment-service/src/main/java/com/origincrow/garmentservice/repository/GarmentUnitRepository.java
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/repository/GarmentUnitRepository.java
+@@ -2,7 +2,12 @@ package com.origincrow.garmentservice.repository;
+ 
+ import com.origincrow.garmentservice.entity.GarmentUnit;
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
++import org.springframework.data.jpa.repository.Query;
++import org.springframework.data.repository.query.Param;
+ 
++import java.time.LocalDateTime;
++import java.util.Collection;
+ import java.util.List;
+ 
+ public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long> {
+@@ -22,4 +27,24 @@ public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long>
+     List<GarmentUnit> findByUbicacionActual(String ubicacionActual);
+ 
+     boolean existsByCollectionIdAndNumeroEdicion(Long collectionId, Integer numeroEdicion);
++
++    /**
++     * Marca la prenda como VENDIDA solo si sigue DISPONIBLE y está en una ubicación permitida.
++     * Es una sola sentencia UPDATE en la base de datos, así que dos ventas simultáneas
++     * de la misma prenda no pueden tener éxito las dos: la segunda actualiza 0 filas.
++     */
++    @Modifying(clearAutomatically = true, flushAutomatically = true)
++    @Query("""
++            update GarmentUnit g
++               set g.estadoComercial = 'VENDIDA',
++                   g.fechaActualizacion = :fecha
++             where g.id = :id
++               and g.estadoComercial = 'DISPONIBLE'
++               and g.ubicacionActual in :ubicacionesPermitidas
++            """)
++    int markAsSoldIfAvailable(
++            @Param("id") Long id,
++            @Param("ubicacionesPermitidas") Collection<String> ubicacionesPermitidas,
++            @Param("fecha") LocalDateTime fecha
++    );
+ }
+\ No newline at end of file
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/GarmentStateRules.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/GarmentStateRules.java
+new file mode 100644
+index 0000000..cf63c66
+--- /dev/null
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/GarmentStateRules.java
+@@ -0,0 +1,141 @@
++package com.origincrow.garmentservice.service;
++
++import com.origincrow.garmentservice.exception.BusinessException;
++
++import java.util.Locale;
++import java.util.Map;
++import java.util.Objects;
++import java.util.Set;
++
++import static com.origincrow.garmentservice.service.GarmentStates.APROBADA;
++import static com.origincrow.garmentservice.service.GarmentStates.CREADA;
++import static com.origincrow.garmentservice.service.GarmentStates.DISPONIBLE;
++import static com.origincrow.garmentservice.service.GarmentStates.EN_CALIDAD;
++import static com.origincrow.garmentservice.service.GarmentStates.EN_PRODUCCION;
++import static com.origincrow.garmentservice.service.GarmentStates.ENTREGADA;
++import static com.origincrow.garmentservice.service.GarmentStates.NO_DISPONIBLE;
++import static com.origincrow.garmentservice.service.GarmentStates.PRODUCCION;
++import static com.origincrow.garmentservice.service.GarmentStates.RECHAZADA;
++import static com.origincrow.garmentservice.service.GarmentStates.RESERVADA;
++import static com.origincrow.garmentservice.service.GarmentStates.VENDIDA;
++
++/**
++ * Reglas de cambio de estado de una prenda. Evita, por ejemplo, poner a la venta
++ * una prenda que no pasó control de calidad o modificar una prenda ya vendida.
++ */
++public final class GarmentStateRules {
++
++    private static final Map<String, Set<String>> PRODUCTION_TRANSITIONS = Map.of(
++            CREADA, Set.of(EN_PRODUCCION),
++            EN_PRODUCCION, Set.of(EN_CALIDAD),
++            EN_CALIDAD, Set.of(APROBADA, RECHAZADA),
++            RECHAZADA, Set.of(EN_PRODUCCION),
++            APROBADA, Set.of()
++    );
++
++    private GarmentStateRules() {
++    }
++
++    /** Resultado final de aplicar un cambio: los tres valores que quedarán en la prenda. */
++    public record Target(String estadoProduccion, String estadoComercial, String ubicacionActual) {
++    }
++
++    /**
++     * Valida el cambio pedido y devuelve los valores finales.
++     * Un campo nulo o vacío en la petición significa "no cambiar".
++     */
++    public static Target resolve(
++            String currentProduccion,
++            String currentComercial,
++            String currentUbicacion,
++            String requestedProduccion,
++            String requestedComercial,
++            String requestedUbicacion
++    ) {
++        String newProduccion = valueOrCurrent(requestedProduccion, currentProduccion);
++        String newComercial = valueOrCurrent(requestedComercial, currentComercial);
++        String newUbicacion = valueOrCurrent(requestedUbicacion, currentUbicacion);
++
++        requireKnown(newProduccion, GarmentStates.PRODUCTION_STATES, "estado de producción");
++        requireKnown(newComercial, GarmentStates.COMMERCIAL_STATES, "estado comercial");
++        requireKnown(newUbicacion, GarmentStates.LOCATIONS, "ubicación");
++
++        if (GarmentStates.SOLD_STATES.contains(currentComercial)) {
++            return resolveSoldGarment(currentProduccion, currentComercial, currentUbicacion,
++                    newProduccion, newComercial, newUbicacion);
++        }
++
++        if (!Objects.equals(newProduccion, currentProduccion)) {
++            Set<String> allowed = PRODUCTION_TRANSITIONS.getOrDefault(currentProduccion, Set.of());
++            if (!allowed.contains(newProduccion)) {
++                throw new BusinessException("No se puede pasar la prenda de " + currentProduccion
++                        + " a " + newProduccion);
++            }
++        }
++
++        if (RECHAZADA.equals(newProduccion)) {
++            newComercial = NO_DISPONIBLE;
++        }
++
++        if (!Objects.equals(newComercial, currentComercial)) {
++            if (VENDIDA.equals(newComercial) || ENTREGADA.equals(newComercial)) {
++                throw new BusinessException("Las ventas se registran desde el módulo de ventas");
++            }
++            if (RESERVADA.equals(newComercial)) {
++                throw new BusinessException("Las reservas se registran desde la tienda online");
++            }
++        }
++
++        if (DISPONIBLE.equals(newComercial)) {
++            if (!APROBADA.equals(newProduccion)) {
++                throw new BusinessException(
++                        "Solo una prenda aprobada por control de calidad puede estar disponible para la venta");
++            }
++            if (PRODUCCION.equals(newUbicacion)) {
++                throw new BusinessException(
++                        "Asigne la prenda a bodega, tienda física o venta online antes de ponerla a la venta");
++            }
++        }
++
++        return new Target(newProduccion, newComercial, newUbicacion);
++    }
++
++    /** Una prenda vendida solo puede marcarse como entregada al cliente. */
++    private static Target resolveSoldGarment(
++            String currentProduccion,
++            String currentComercial,
++            String currentUbicacion,
++            String newProduccion,
++            String newComercial,
++            String newUbicacion
++    ) {
++        boolean sameProduction = Objects.equals(newProduccion, currentProduccion);
++        boolean sameState = Objects.equals(newComercial, currentComercial);
++        boolean sameLocation = Objects.equals(newUbicacion, currentUbicacion);
++
++        if (sameProduction && sameState && sameLocation) {
++            return new Target(currentProduccion, currentComercial, currentUbicacion);
++        }
++
++        boolean isDelivery = VENDIDA.equals(currentComercial)
++                && ENTREGADA.equals(newComercial)
++                && sameProduction
++                && (sameLocation || GarmentStates.CLIENTE.equals(newUbicacion));
++
++        if (!isDelivery) {
++            throw new BusinessException("La prenda ya fue vendida; solo se puede marcar como entregada");
++        }
++
++        return new Target(currentProduccion, ENTREGADA, GarmentStates.CLIENTE);
++    }
++
++    private static String valueOrCurrent(String requested, String current) {
++        return requested == null || requested.isBlank() ? current : requested.trim().toUpperCase(Locale.ROOT);
++    }
++
++    private static void requireKnown(String value, Set<String> allowed, String fieldName) {
++        if (value != null && !allowed.contains(value)) {
++            throw new BusinessException("Valor no válido para " + fieldName + ": " + value);
++        }
++    }
++}
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/GarmentStates.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/GarmentStates.java
+new file mode 100644
+index 0000000..b831b04
+--- /dev/null
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/GarmentStates.java
+@@ -0,0 +1,46 @@
++package com.origincrow.garmentservice.service;
++
++import java.util.Set;
++
++/**
++ * Vocabulario de estados de una prenda individual.
++ *
++ * Producción: CREADA -> EN_PRODUCCION -> EN_CALIDAD -> APROBADA | RECHAZADA
++ *             (RECHAZADA vuelve a EN_PRODUCCION para corregirse)
++ * Comercial:  NO_DISPONIBLE <-> DISPONIBLE -> VENDIDA -> ENTREGADA
++ */
++public final class GarmentStates {
++
++    // Estado de producción
++    public static final String CREADA = "CREADA";
++    public static final String EN_PRODUCCION = "EN_PRODUCCION";
++    public static final String EN_CALIDAD = "EN_CALIDAD";
++    public static final String APROBADA = "APROBADA";
++    public static final String RECHAZADA = "RECHAZADA";
++
++    // Estado comercial
++    public static final String NO_DISPONIBLE = "NO_DISPONIBLE";
++    public static final String DISPONIBLE = "DISPONIBLE";
++    public static final String RESERVADA = "RESERVADA";
++    public static final String VENDIDA = "VENDIDA";
++    public static final String ENTREGADA = "ENTREGADA";
++
++    // Ubicaciones
++    public static final String PRODUCCION = "PRODUCCION";
++    public static final String BODEGA = "BODEGA";
++    public static final String TIENDA_FISICA = "TIENDA_FISICA";
++    public static final String VENTA_ONLINE = "VENTA_ONLINE";
++    public static final String CLIENTE = "CLIENTE";
++
++    // Canales de venta
++    public static final String CANAL_TIENDA_FISICA = "TIENDA_FISICA";
++    public static final String CANAL_ONLINE = "ONLINE";
++
++    public static final Set<String> PRODUCTION_STATES = Set.of(CREADA, EN_PRODUCCION, EN_CALIDAD, APROBADA, RECHAZADA);
++    public static final Set<String> COMMERCIAL_STATES = Set.of(NO_DISPONIBLE, DISPONIBLE, RESERVADA, VENDIDA, ENTREGADA);
++    public static final Set<String> LOCATIONS = Set.of(PRODUCCION, BODEGA, TIENDA_FISICA, VENTA_ONLINE, CLIENTE);
++    public static final Set<String> SOLD_STATES = Set.of(VENDIDA, ENTREGADA);
++
++    private GarmentStates() {
++    }
++}
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImpl.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImpl.java
+index 2289d62..1e78110 100644
+--- a/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImpl.java
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImpl.java
+@@ -7,13 +7,17 @@ import com.origincrow.garmentservice.entity.GarmentUnit;
+ import com.origincrow.garmentservice.exception.BusinessException;
+ import com.origincrow.garmentservice.exception.ResourceNotFoundException;
+ import com.origincrow.garmentservice.repository.GarmentUnitRepository;
++import com.origincrow.garmentservice.service.GarmentStateRules;
++import com.origincrow.garmentservice.service.GarmentStates;
+ import com.origincrow.garmentservice.service.interfaces.GarmentUnitService;
+ import lombok.RequiredArgsConstructor;
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
+ 
+ import java.time.LocalDateTime;
+ import java.time.ZoneId;
+ import java.util.List;
++import java.util.Locale;
+ 
+ @Service
+ @RequiredArgsConstructor
+@@ -37,7 +41,13 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
+         String ubicacionInicial = request.getUbicacionActual();
+ 
+         if (ubicacionInicial == null || ubicacionInicial.isBlank()) {
+-            ubicacionInicial = "PRODUCCION";
++            ubicacionInicial = GarmentStates.PRODUCCION;
++        }
++
++        ubicacionInicial = ubicacionInicial.trim().toUpperCase(Locale.ROOT);
++
++        if (!GarmentStates.LOCATIONS.contains(ubicacionInicial)) {
++            throw new BusinessException("Ubicación no válida: " + ubicacionInicial);
+         }
+ 
+         GarmentUnit garmentUnit = new GarmentUnit();
+@@ -50,8 +60,8 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
+         garmentUnit.setTalla(request.getTalla());
+         garmentUnit.setColor(request.getColor());
+         garmentUnit.setUbicacionActual(ubicacionInicial);
+-        garmentUnit.setEstadoProduccion("CREADA");
+-        garmentUnit.setEstadoComercial("NO_DISPONIBLE");
++        garmentUnit.setEstadoProduccion(GarmentStates.CREADA);
++        garmentUnit.setEstadoComercial(GarmentStates.NO_DISPONIBLE);
+         garmentUnit.setFechaCreacion(now);
+         garmentUnit.setFechaActualizacion(now);
+ 
+@@ -126,26 +136,114 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
+ 
+     @Override
+     public GarmentUnitResponse updateGarmentUnitStatus(Long id, GarmentUnitUpdateRequest request) {
++
+         GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
+                 .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+ 
+-        if (request.getEstadoProduccion() != null && !request.getEstadoProduccion().isBlank()) {
+-            garmentUnit.setEstadoProduccion(request.getEstadoProduccion());
++        GarmentStateRules.Target target = GarmentStateRules.resolve(
++                garmentUnit.getEstadoProduccion(),
++                garmentUnit.getEstadoComercial(),
++                garmentUnit.getUbicacionActual(),
++                request.getEstadoProduccion(),
++                request.getEstadoComercial(),
++                request.getUbicacionActual()
++        );
++
++        garmentUnit.setEstadoProduccion(target.estadoProduccion());
++        garmentUnit.setEstadoComercial(target.estadoComercial());
++        garmentUnit.setUbicacionActual(target.ubicacionActual());
++        garmentUnit.setFechaActualizacion(LocalDateTime.now(ZoneId.systemDefault()));
++
++        GarmentUnit updatedGarmentUnit = garmentUnitRepository.save(garmentUnit);
++
++        return mapToResponse(updatedGarmentUnit);
++    }
++
++    @Override
++    @Transactional
++    public GarmentUnitResponse markAsSold(Long id, String canalVenta) {
++
++        GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
++                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
++
++        String canal = normalize(canalVenta);
++        List<String> ubicacionesPermitidas = allowedLocationsForChannel(canal);
++        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
++
++        int updated = garmentUnitRepository.markAsSoldIfAvailable(id, ubicacionesPermitidas, now);
++
++        if (updated == 0) {
++            throw new BusinessException(explainWhyNotSellable(garmentUnit, canal));
+         }
+ 
+-        if (request.getEstadoComercial() != null && !request.getEstadoComercial().isBlank()) {
+-            garmentUnit.setEstadoComercial(request.getEstadoComercial());
++        GarmentUnit soldGarmentUnit = garmentUnitRepository.findById(id)
++                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
++
++        if (GarmentStates.CANAL_TIENDA_FISICA.equals(canal)) {
++            // En tienda física el cliente se lleva la prenda en el momento.
++            soldGarmentUnit.setUbicacionActual(GarmentStates.CLIENTE);
++            soldGarmentUnit.setFechaActualizacion(now);
++            soldGarmentUnit = garmentUnitRepository.save(soldGarmentUnit);
+         }
+ 
+-        if (request.getUbicacionActual() != null && !request.getUbicacionActual().isBlank()) {
+-            garmentUnit.setUbicacionActual(request.getUbicacionActual());
++        return mapToResponse(soldGarmentUnit);
++    }
++
++    @Override
++    @Transactional
++    public GarmentUnitResponse releaseSale(Long id, String canalVenta) {
++
++        GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
++                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
++
++        if (!GarmentStates.VENDIDA.equals(garmentUnit.getEstadoComercial())) {
++            throw new BusinessException("Solo se puede liberar una prenda en estado VENDIDA");
++        }
++
++        garmentUnit.setEstadoComercial(GarmentStates.DISPONIBLE);
++
++        if (GarmentStates.CANAL_TIENDA_FISICA.equals(normalize(canalVenta))) {
++            garmentUnit.setUbicacionActual(GarmentStates.TIENDA_FISICA);
+         }
+ 
+         garmentUnit.setFechaActualizacion(LocalDateTime.now(ZoneId.systemDefault()));
+ 
+-        GarmentUnit updatedGarmentUnit = garmentUnitRepository.save(garmentUnit);
++        return mapToResponse(garmentUnitRepository.save(garmentUnit));
++    }
+ 
+-        return mapToResponse(updatedGarmentUnit);
++    private List<String> allowedLocationsForChannel(String canal) {
++        if (GarmentStates.CANAL_TIENDA_FISICA.equals(canal)) {
++            return List.of(GarmentStates.TIENDA_FISICA);
++        }
++
++        if (GarmentStates.CANAL_ONLINE.equals(canal)) {
++            return List.of(GarmentStates.BODEGA, GarmentStates.VENTA_ONLINE);
++        }
++
++        throw new BusinessException("Canal de venta no válido: " + canal);
++    }
++
++    private String explainWhyNotSellable(GarmentUnit garmentUnit, String canal) {
++        if (GarmentStates.SOLD_STATES.contains(garmentUnit.getEstadoComercial())) {
++            return "La prenda ya fue vendida";
++        }
++
++        if (!GarmentStates.DISPONIBLE.equals(garmentUnit.getEstadoComercial())) {
++            return "La prenda no está disponible para la venta (estado: "
++                    + garmentUnit.getEstadoComercial() + ")";
++        }
++
++        if (GarmentStates.CANAL_TIENDA_FISICA.equals(canal)) {
++            return "La prenda está en " + garmentUnit.getUbicacionActual()
++                    + "; para venderla en tienda física debe estar en TIENDA_FISICA";
++        }
++
++        return "La prenda está en " + garmentUnit.getUbicacionActual()
++                + "; para venderla online debe estar en BODEGA o VENTA_ONLINE";
++    }
++
++    private String normalize(String value) {
++        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+     }
+ 
+     private void validateCreateRequest(GarmentUnitRequest request) {
+diff --git a/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/interfaces/GarmentUnitService.java b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/interfaces/GarmentUnitService.java
+index a319a3b..008d622 100644
+--- a/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/interfaces/GarmentUnitService.java
++++ b/backend/garment-service/src/main/java/com/origincrow/garmentservice/service/interfaces/GarmentUnitService.java
+@@ -27,4 +27,8 @@ public interface GarmentUnitService {
+     List<GarmentUnitResponse> getGarmentUnitsByEstadoProduccion(String estadoProduccion);
+ 
+     GarmentUnitResponse updateGarmentUnitStatus(Long id, GarmentUnitUpdateRequest request);
++
++    GarmentUnitResponse markAsSold(Long id, String canalVenta);
++
++    GarmentUnitResponse releaseSale(Long id, String canalVenta);
+ }
+\ No newline at end of file
+diff --git a/backend/garment-service/src/main/resources/application.properties b/backend/garment-service/src/main/resources/application.properties
+index 8f98cf3..461b94b 100644
+--- a/backend/garment-service/src/main/resources/application.properties
++++ b/backend/garment-service/src/main/resources/application.properties
+@@ -9,4 +9,7 @@ spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:origin123}
+ spring.jpa.hibernate.ddl-auto=update
+ spring.jpa.show-sql=true
+ spring.jpa.properties.hibernate.format_sql=true
+-spring.jpa.open-in-view=false
+\ No newline at end of file
++spring.jpa.open-in-view=false
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
+diff --git a/backend/garment-service/src/test/java/com/origincrow/garmentservice/service/GarmentStateRulesTest.java b/backend/garment-service/src/test/java/com/origincrow/garmentservice/service/GarmentStateRulesTest.java
+new file mode 100644
+index 0000000..7d3d0a4
+--- /dev/null
++++ b/backend/garment-service/src/test/java/com/origincrow/garmentservice/service/GarmentStateRulesTest.java
+@@ -0,0 +1,94 @@
++package com.origincrow.garmentservice.service;
++
++import com.origincrow.garmentservice.exception.BusinessException;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++class GarmentStateRulesTest {
++
++    private GarmentStateRules.Target resolve(String prod, String com, String ubic,
++                                             String newProd, String newCom, String newUbic) {
++        return GarmentStateRules.resolve(prod, com, ubic, newProd, newCom, newUbic);
++    }
++
++    @Test
++    @DisplayName("Sigue el flujo normal de producción")
++    void allowsNormalProductionFlow() {
++        assertThat(resolve("CREADA", "NO_DISPONIBLE", "PRODUCCION", "EN_PRODUCCION", null, null).estadoProduccion())
++                .isEqualTo("EN_PRODUCCION");
++        assertThat(resolve("EN_PRODUCCION", "NO_DISPONIBLE", "PRODUCCION", "EN_CALIDAD", null, null).estadoProduccion())
++                .isEqualTo("EN_CALIDAD");
++        assertThat(resolve("EN_CALIDAD", "NO_DISPONIBLE", "PRODUCCION", "APROBADA", null, null).estadoProduccion())
++                .isEqualTo("APROBADA");
++        assertThat(resolve("RECHAZADA", "NO_DISPONIBLE", "PRODUCCION", "EN_PRODUCCION", null, null).estadoProduccion())
++                .isEqualTo("EN_PRODUCCION");
++    }
++
++    @Test
++    @DisplayName("No permite saltarse etapas de producción")
++    void rejectsSkippingStages() {
++        assertThatThrownBy(() -> resolve("CREADA", "NO_DISPONIBLE", "PRODUCCION", "APROBADA", null, null))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("CREADA a APROBADA");
++        assertThatThrownBy(() -> resolve("APROBADA", "NO_DISPONIBLE", "BODEGA", "EN_PRODUCCION", null, null))
++                .isInstanceOf(BusinessException.class);
++    }
++
++    @Test
++    @DisplayName("Solo una prenda aprobada y fuera de producción puede estar disponible")
++    void availabilityRequiresApprovalAndLocation() {
++        assertThatThrownBy(() -> resolve("EN_CALIDAD", "NO_DISPONIBLE", "BODEGA", null, "DISPONIBLE", null))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("control de calidad");
++        assertThatThrownBy(() -> resolve("APROBADA", "NO_DISPONIBLE", "PRODUCCION", null, "DISPONIBLE", null))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("Asigne la prenda");
++        assertThat(resolve("APROBADA", "NO_DISPONIBLE", "PRODUCCION", null, "disponible", "tienda_fisica"))
++                .isEqualTo(new GarmentStateRules.Target("APROBADA", "DISPONIBLE", "TIENDA_FISICA"));
++    }
++
++    @Test
++    @DisplayName("Rechazar una prenda la deja no disponible")
++    void rejectionForcesNotAvailable() {
++        assertThat(resolve("EN_CALIDAD", "NO_DISPONIBLE", "PRODUCCION", "RECHAZADA", "DISPONIBLE", null).estadoComercial())
++                .isEqualTo("NO_DISPONIBLE");
++    }
++
++    @Test
++    @DisplayName("Ventas y reservas no se pueden marcar a mano")
++    void salesCannotBeSetManually() {
++        assertThatThrownBy(() -> resolve("APROBADA", "DISPONIBLE", "TIENDA_FISICA", null, "VENDIDA", null))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("módulo de ventas");
++        assertThatThrownBy(() -> resolve("APROBADA", "DISPONIBLE", "BODEGA", null, "RESERVADA", null))
++                .isInstanceOf(BusinessException.class);
++    }
++
++    @Test
++    @DisplayName("Una prenda vendida solo puede pasar a entregada")
++    void soldGarmentOnlyAllowsDelivery() {
++        assertThat(resolve("APROBADA", "VENDIDA", "BODEGA", null, "ENTREGADA", null))
++                .isEqualTo(new GarmentStateRules.Target("APROBADA", "ENTREGADA", "CLIENTE"));
++        assertThat(resolve("APROBADA", "VENDIDA", "CLIENTE", null, null, null).estadoComercial())
++                .isEqualTo("VENDIDA");
++        assertThatThrownBy(() -> resolve("APROBADA", "VENDIDA", "CLIENTE", null, "DISPONIBLE", null))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("ya fue vendida");
++        assertThatThrownBy(() -> resolve("APROBADA", "VENDIDA", "CLIENTE", null, null, "BODEGA"))
++                .isInstanceOf(BusinessException.class);
++    }
++
++    @Test
++    @DisplayName("Rechaza valores desconocidos")
++    void rejectsUnknownValues() {
++        assertThatThrownBy(() -> resolve("CREADA", "NO_DISPONIBLE", "PRODUCCION", "TERMINADA", null, null))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("estado de producción");
++        assertThatThrownBy(() -> resolve("APROBADA", "NO_DISPONIBLE", "BODEGA", null, null, "CASA"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("ubicación");
++    }
++}
+diff --git a/backend/garment-service/src/test/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImplTest.java b/backend/garment-service/src/test/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImplTest.java
+index 47c0092..0562ee6 100644
+--- a/backend/garment-service/src/test/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImplTest.java
++++ b/backend/garment-service/src/test/java/com/origincrow/garmentservice/service/impl/GarmentUnitServiceImplTest.java
+@@ -4,6 +4,7 @@ import com.origincrow.garmentservice.dto.GarmentUnitRequest;
+ import com.origincrow.garmentservice.dto.GarmentUnitResponse;
+ import com.origincrow.garmentservice.dto.GarmentUnitUpdateRequest;
+ import com.origincrow.garmentservice.entity.GarmentUnit;
++import com.origincrow.garmentservice.exception.BusinessException;
+ import com.origincrow.garmentservice.exception.ResourceNotFoundException;
+ import com.origincrow.garmentservice.repository.GarmentUnitRepository;
+ import org.junit.jupiter.api.DisplayName;
+@@ -20,6 +21,9 @@ import java.util.Optional;
+ import static org.assertj.core.api.Assertions.assertThat;
+ import static org.assertj.core.api.Assertions.assertThatThrownBy;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyList;
++import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+ 
+@@ -176,6 +180,7 @@ class GarmentUnitServiceImplTest {
+     @DisplayName("Debe actualizar el estado de una prenda")
+     void updateGarmentUnitStatusShouldUpdateStatus() {
+         GarmentUnit existingGarmentUnit = buildGarmentUnit();
++        existingGarmentUnit.setEstadoProduccion("EN_CALIDAD");
+ 
+         GarmentUnitUpdateRequest request = new GarmentUnitUpdateRequest();
+         request.setEstadoProduccion("APROBADA");
+@@ -212,6 +217,115 @@ class GarmentUnitServiceImplTest {
+         verify(garmentUnitRepository).findById(99L);
+     }
+ 
++    @Test
++    @DisplayName("No permite poner a la venta una prenda sin control de calidad")
++    void updateGarmentUnitStatusShouldRejectInvalidTransition() {
++        GarmentUnitUpdateRequest request = new GarmentUnitUpdateRequest();
++        request.setEstadoComercial("DISPONIBLE");
++
++        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(buildGarmentUnit()));
++
++        assertThatThrownBy(() -> garmentUnitService.updateGarmentUnitStatus(1L, request))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("control de calidad");
++
++        verify(garmentUnitRepository, never()).save(any(GarmentUnit.class));
++    }
++
++    @Test
++    @DisplayName("Rechaza una ubicación inicial desconocida")
++    void createGarmentUnitShouldRejectUnknownLocation() {
++        GarmentUnitRequest request = buildRequest();
++        request.setUbicacionActual("CASA");
++
++        assertThatThrownBy(() -> garmentUnitService.createGarmentUnit(request))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("Ubicación no válida");
++    }
++
++    @Test
++    @DisplayName("Venta en tienda física: marca VENDIDA y deja la prenda con el cliente")
++    void markAsSoldInStoreShouldSellAndMoveToCustomer() {
++        GarmentUnit available = buildGarmentUnit();
++        available.setEstadoProduccion("APROBADA");
++        available.setEstadoComercial("DISPONIBLE");
++        available.setUbicacionActual("TIENDA_FISICA");
++
++        GarmentUnit sold = buildGarmentUnit();
++        sold.setEstadoProduccion("APROBADA");
++        sold.setEstadoComercial("VENDIDA");
++        sold.setUbicacionActual("TIENDA_FISICA");
++
++        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(available), Optional.of(sold));
++        when(garmentUnitRepository.markAsSoldIfAvailable(eq(1L), eq(List.of("TIENDA_FISICA")), any(LocalDateTime.class)))
++                .thenReturn(1);
++        when(garmentUnitRepository.save(any(GarmentUnit.class))).thenAnswer(invocation -> invocation.getArgument(0));
++
++        GarmentUnitResponse response = garmentUnitService.markAsSold(1L, "tienda_fisica");
++
++        assertThat(response.getEstadoComercial()).isEqualTo("VENDIDA");
++        assertThat(response.getUbicacionActual()).isEqualTo("CLIENTE");
++    }
++
++    @Test
++    @DisplayName("No permite vender dos veces la misma prenda")
++    void markAsSoldShouldFailWhenAlreadySold() {
++        GarmentUnit sold = buildGarmentUnit();
++        sold.setEstadoComercial("VENDIDA");
++
++        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(sold));
++        when(garmentUnitRepository.markAsSoldIfAvailable(eq(1L), anyList(), any(LocalDateTime.class)))
++                .thenReturn(0);
++
++        assertThatThrownBy(() -> garmentUnitService.markAsSold(1L, "TIENDA_FISICA"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("ya fue vendida");
++    }
++
++    @Test
++    @DisplayName("Explica por qué no se puede vender una prenda que está en otra ubicación")
++    void markAsSoldShouldExplainWrongLocation() {
++        GarmentUnit inWarehouse = buildGarmentUnit();
++        inWarehouse.setEstadoProduccion("APROBADA");
++        inWarehouse.setEstadoComercial("DISPONIBLE");
++        inWarehouse.setUbicacionActual("BODEGA");
++
++        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(inWarehouse));
++        when(garmentUnitRepository.markAsSoldIfAvailable(eq(1L), anyList(), any(LocalDateTime.class)))
++                .thenReturn(0);
++
++        assertThatThrownBy(() -> garmentUnitService.markAsSold(1L, "TIENDA_FISICA"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("debe estar en TIENDA_FISICA");
++
++        assertThatThrownBy(() -> garmentUnitService.markAsSold(1L, "TRUEQUE"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("Canal de venta no válido");
++    }
++
++    @Test
++    @DisplayName("Liberar una venta devuelve la prenda a disponible en la tienda")
++    void releaseSaleShouldRestoreAvailability() {
++        GarmentUnit sold = buildGarmentUnit();
++        sold.setEstadoProduccion("APROBADA");
++        sold.setEstadoComercial("VENDIDA");
++        sold.setUbicacionActual("CLIENTE");
++
++        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(sold));
++        when(garmentUnitRepository.save(any(GarmentUnit.class))).thenAnswer(invocation -> invocation.getArgument(0));
++
++        GarmentUnitResponse response = garmentUnitService.releaseSale(1L, "TIENDA_FISICA");
++
++        assertThat(response.getEstadoComercial()).isEqualTo("DISPONIBLE");
++        assertThat(response.getUbicacionActual()).isEqualTo("TIENDA_FISICA");
++
++        GarmentUnit notSold = buildGarmentUnit();
++        when(garmentUnitRepository.findById(2L)).thenReturn(Optional.of(notSold));
++
++        assertThatThrownBy(() -> garmentUnitService.releaseSale(2L, "TIENDA_FISICA"))
++                .isInstanceOf(BusinessException.class);
++    }
++
+     private GarmentUnitRequest buildRequest() {
+         GarmentUnitRequest request = new GarmentUnitRequest();
+         request.setProductId(1L);
+diff --git a/backend/garment-service/src/test/resources/config/application.properties b/backend/garment-service/src/test/resources/config/application.properties
+new file mode 100644
+index 0000000..e38925d
+--- /dev/null
++++ b/backend/garment-service/src/test/resources/config/application.properties
+@@ -0,0 +1,8 @@
++# Configuración solo para pruebas: base de datos en memoria, sin depender de MySQL ni Docker.
++spring.datasource.url=jdbc:h2:mem:garment_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
++spring.jpa.hibernate.ddl-auto=create-drop
++spring.jpa.show-sql=false
+diff --git a/backend/inventory-service/pom.xml b/backend/inventory-service/pom.xml
+index d93205d..2c7ce4e 100644
+--- a/backend/inventory-service/pom.xml
++++ b/backend/inventory-service/pom.xml
+@@ -53,6 +53,11 @@
+ 			<artifactId>lombok</artifactId>
+ 			<optional>true</optional>
+ 		</dependency>
++		<dependency>
++			<groupId>com.h2database</groupId>
++			<artifactId>h2</artifactId>
++			<scope>test</scope>
++		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-test</artifactId>
+diff --git a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/client/GarmentClient.java b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/client/GarmentClient.java
+new file mode 100644
+index 0000000..55a43dd
+--- /dev/null
++++ b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/client/GarmentClient.java
+@@ -0,0 +1,87 @@
++package com.origincrow.inventoryservice.client;
++
++import com.origincrow.inventoryservice.exception.BusinessException;
++import com.origincrow.inventoryservice.exception.ResourceNotFoundException;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.stereotype.Component;
++import org.springframework.web.client.RestClient;
++import org.springframework.web.client.RestClientException;
++import org.springframework.web.client.RestClientResponseException;
++
++import java.util.Map;
++
++/**
++ * Consulta y actualiza la ubicación de una prenda en garment-service.
++ * Las reglas (por ejemplo, que solo una prenda aprobada puede estar disponible)
++ * viven en garment-service; aquí se propaga su mensaje de error.
++ */
++@Component
++public class GarmentClient {
++
++    private static final String SERVICIO_NO_DISPONIBLE = "No se pudo comunicar con el servicio de prendas";
++
++    private final RestClient restClient;
++
++    public GarmentClient(@Value("${origin.services.garment-url:http://localhost:8083}") String garmentServiceUrl) {
++        this.restClient = RestClient.create(garmentServiceUrl);
++    }
++
++    public GarmentStatusResponse getGarment(Long garmentUnitId) {
++        try {
++            GarmentStatusResponse response = restClient.get()
++                    .uri("/api/garment-units/{id}", garmentUnitId)
++                    .retrieve()
++                    .body(GarmentStatusResponse.class);
++
++            if (response == null) {
++                throw new ResourceNotFoundException("Prenda no encontrada");
++            }
++
++            return response;
++        } catch (RestClientResponseException exception) {
++            throw translate(exception);
++        } catch (RestClientException exception) {
++            throw new BusinessException(SERVICIO_NO_DISPONIBLE);
++        }
++    }
++
++    public GarmentStatusResponse updateLocation(Long garmentUnitId, String ubicacionActual, String estadoComercial) {
++        try {
++            return restClient.patch()
++                    .uri("/api/garment-units/{id}/status", garmentUnitId)
++                    .contentType(MediaType.APPLICATION_JSON)
++                    .body(Map.of(
++                            "ubicacionActual", ubicacionActual,
++                            "estadoComercial", estadoComercial
++                    ))
++                    .retrieve()
++                    .body(GarmentStatusResponse.class);
++        } catch (RestClientResponseException exception) {
++            throw translate(exception);
++        } catch (RestClientException exception) {
++            throw new BusinessException(SERVICIO_NO_DISPONIBLE);
++        }
++    }
++
++    private RuntimeException translate(RestClientResponseException exception) {
++        if (exception.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
++            return new ResourceNotFoundException("Prenda no encontrada");
++        }
++
++        String mensaje = null;
++
++        try {
++            RemoteError remoteError = exception.getResponseBodyAs(RemoteError.class);
++            mensaje = remoteError == null ? null : remoteError.mensaje();
++        } catch (RuntimeException ignored) {
++            // El cuerpo no tenía el formato esperado: se usa el mensaje genérico.
++        }
++
++        return new BusinessException(mensaje == null || mensaje.isBlank() ? SERVICIO_NO_DISPONIBLE : mensaje);
++    }
++
++    record RemoteError(String mensaje) {
++    }
++}
+diff --git a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/client/GarmentStatusResponse.java b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/client/GarmentStatusResponse.java
+new file mode 100644
+index 0000000..9fd0925
+--- /dev/null
++++ b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/client/GarmentStatusResponse.java
+@@ -0,0 +1,10 @@
++package com.origincrow.inventoryservice.client;
++
++/** Estado actual de una prenda según garment-service. */
++public record GarmentStatusResponse(
++        Long id,
++        String estadoProduccion,
++        String estadoComercial,
++        String ubicacionActual
++) {
++}
+diff --git a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/controller/InventoryMovementController.java b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/controller/InventoryMovementController.java
+index cd5833b..2995833 100644
+--- a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/controller/InventoryMovementController.java
++++ b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/controller/InventoryMovementController.java
+@@ -19,8 +19,14 @@ public class InventoryMovementController {
+ 
+     @PostMapping
+     public ResponseEntity<InventoryMovementResponse> createInventoryMovement(
+-            @Valid @RequestBody InventoryMovementRequest request
++            @Valid @RequestBody InventoryMovementRequest request,
++            @RequestHeader(value = "X-User-Id", required = false) Long usuarioId
+     ) {
++        // Si no se indica responsable, se usa el usuario autenticado que envía el API Gateway.
++        if (request.getResponsableId() == null) {
++            request.setResponsableId(usuarioId);
++        }
++
+         InventoryMovementResponse response = inventoryMovementService.createInventoryMovement(request);
+         return ResponseEntity.ok(response);
+     }
+diff --git a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/exception/GlobalExceptionHandler.java b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/exception/GlobalExceptionHandler.java
+index 7de6ac8..92116f1 100644
+--- a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/exception/GlobalExceptionHandler.java
++++ b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/exception/GlobalExceptionHandler.java
+@@ -1,5 +1,7 @@
+ package com.origincrow.inventoryservice.exception;
+ 
++import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
++import org.springframework.http.converter.HttpMessageNotReadableException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+@@ -52,6 +54,30 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+     }
+ 
++    @ExceptionHandler(HttpMessageNotReadableException.class)
++    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El cuerpo de la petición no es un JSON válido o tiene un formato incorrecto",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
++    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El parámetro '" + ex.getName() + "' tiene un valor no válido",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+ 
+diff --git a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImpl.java b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImpl.java
+index bfcf06c..19cb5eb 100644
+--- a/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImpl.java
++++ b/backend/inventory-service/src/main/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImpl.java
+@@ -1,40 +1,101 @@
+ package com.origincrow.inventoryservice.service.impl;
+ 
++import com.origincrow.inventoryservice.client.GarmentClient;
++import com.origincrow.inventoryservice.client.GarmentStatusResponse;
+ import com.origincrow.inventoryservice.dto.InventoryMovementRequest;
+ import com.origincrow.inventoryservice.dto.InventoryMovementResponse;
+ import com.origincrow.inventoryservice.entity.InventoryMovement;
++import com.origincrow.inventoryservice.exception.BusinessException;
+ import com.origincrow.inventoryservice.exception.ResourceNotFoundException;
+ import com.origincrow.inventoryservice.repository.InventoryMovementRepository;
+ import com.origincrow.inventoryservice.service.interfaces.InventoryMovementService;
+ import lombok.RequiredArgsConstructor;
++import lombok.extern.slf4j.Slf4j;
+ import org.springframework.stereotype.Service;
+ 
+ import java.time.LocalDateTime;
+ import java.util.List;
++import java.util.Locale;
++import java.util.Set;
+ 
++@Slf4j
+ @Service
+ @RequiredArgsConstructor
+ public class InventoryMovementServiceImpl implements InventoryMovementService {
+ 
++    private static final Set<String> SOLD_STATES = Set.of("VENDIDA", "ENTREGADA");
++    private static final Set<String> INVENTORY_STATES = Set.of("DISPONIBLE", "NO_DISPONIBLE");
++
+     private final InventoryMovementRepository inventoryMovementRepository;
++    private final GarmentClient garmentClient;
+ 
+     @Override
+     public InventoryMovementResponse createInventoryMovement(InventoryMovementRequest request) {
+ 
++        GarmentStatusResponse garment = garmentClient.getGarment(request.getGarmentUnitId());
++
++        if (SOLD_STATES.contains(garment.estadoComercial())) {
++            throw new BusinessException("No se puede mover una prenda que ya fue vendida");
++        }
++
++        String ubicacionActual = garment.ubicacionActual();
++        String origen = isBlank(request.getUbicacionOrigen()) ? ubicacionActual : normalize(request.getUbicacionOrigen());
++        String destino = normalize(request.getUbicacionDestino());
++        String estado = normalize(request.getEstadoInventario());
++
++        if (!origen.equals(ubicacionActual)) {
++            throw new BusinessException("La prenda está en " + ubicacionActual + ", no en " + origen);
++        }
++
++        if (!INVENTORY_STATES.contains(estado)) {
++            throw new BusinessException("Estado de inventario no válido: " + estado
++                    + ". Use DISPONIBLE o NO_DISPONIBLE");
++        }
++
++        if (destino.equals(ubicacionActual) && estado.equals(garment.estadoComercial())) {
++            throw new BusinessException("La prenda ya está en " + destino + " con estado " + estado);
++        }
++
++        // Primero se actualiza la prenda: si garment-service rechaza el cambio
++        // (por ejemplo, poner disponible una prenda sin aprobar), no se registra el movimiento.
++        garmentClient.updateLocation(request.getGarmentUnitId(), destino, estado);
++
+         InventoryMovement movement = new InventoryMovement();
+ 
+         movement.setGarmentUnitId(request.getGarmentUnitId());
+-        movement.setTipoMovimiento(request.getTipoMovimiento());
+-        movement.setUbicacionOrigen(request.getUbicacionOrigen());
+-        movement.setUbicacionDestino(request.getUbicacionDestino());
+-        movement.setEstadoInventario(request.getEstadoInventario());
++        movement.setTipoMovimiento(normalize(request.getTipoMovimiento()));
++        movement.setUbicacionOrigen(origen);
++        movement.setUbicacionDestino(destino);
++        movement.setEstadoInventario(estado);
+         movement.setResponsableId(request.getResponsableId());
+         movement.setObservacion(request.getObservacion());
+         movement.setFechaMovimiento(LocalDateTime.now());
+ 
+-        InventoryMovement savedMovement = inventoryMovementRepository.save(movement);
++        try {
++            InventoryMovement savedMovement = inventoryMovementRepository.save(movement);
++            return mapToResponse(savedMovement);
++        } catch (RuntimeException exception) {
++            // Si no se pudo guardar el movimiento, se devuelve la prenda a como estaba.
++            restoreGarment(request.getGarmentUnitId(), ubicacionActual, garment.estadoComercial());
++            throw exception;
++        }
++    }
++
++    private void restoreGarment(Long garmentUnitId, String ubicacion, String estadoComercial) {
++        try {
++            garmentClient.updateLocation(garmentUnitId, ubicacion, estadoComercial);
++        } catch (RuntimeException restoreException) {
++            log.error("No se pudo restaurar la prenda {} a {} / {}", garmentUnitId, ubicacion, estadoComercial,
++                    restoreException);
++        }
++    }
++
++    private static boolean isBlank(String value) {
++        return value == null || value.isBlank();
++    }
+ 
+-        return mapToResponse(savedMovement);
++    private static String normalize(String value) {
++        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+     }
+ 
+     @Override
+diff --git a/backend/inventory-service/src/main/resources/application.properties b/backend/inventory-service/src/main/resources/application.properties
+index de9e215..38542cb 100644
+--- a/backend/inventory-service/src/main/resources/application.properties
++++ b/backend/inventory-service/src/main/resources/application.properties
+@@ -9,4 +9,10 @@ spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:origin123}
+ spring.jpa.hibernate.ddl-auto=update
+ spring.jpa.show-sql=true
+ spring.jpa.properties.hibernate.format_sql=true
+-spring.jpa.open-in-view=false
+\ No newline at end of file
++spring.jpa.open-in-view=false
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
++
++# URL interna de garment-service (red de Docker)
++origin.services.garment-url=${GARMENT_SERVICE_URL:http://localhost:8083}
+diff --git a/backend/inventory-service/src/test/java/com/origincrow/inventoryservice/client/GarmentClientTest.java b/backend/inventory-service/src/test/java/com/origincrow/inventoryservice/client/GarmentClientTest.java
+new file mode 100644
+index 0000000..e12dd8c
+--- /dev/null
++++ b/backend/inventory-service/src/test/java/com/origincrow/inventoryservice/client/GarmentClientTest.java
+@@ -0,0 +1,96 @@
++package com.origincrow.inventoryservice.client;
++
++import com.origincrow.inventoryservice.exception.BusinessException;
++import com.origincrow.inventoryservice.exception.ResourceNotFoundException;
++import com.sun.net.httpserver.HttpServer;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.io.IOException;
++import java.io.OutputStream;
++import java.net.InetSocketAddress;
++import java.nio.charset.StandardCharsets;
++import java.util.concurrent.atomic.AtomicReference;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++class GarmentClientTest {
++
++    private HttpServer server;
++    private GarmentClient client;
++    private final AtomicReference<String> lastPatchBody = new AtomicReference<>();
++
++    @BeforeEach
++    void setUp() throws IOException {
++        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
++
++        server.createContext("/api/garment-units/1", exchange -> respond(exchange, 200,
++                "{\"id\":1,\"estadoProduccion\":\"EN_CALIDAD\",\"estadoComercial\":\"NO_DISPONIBLE\",\"ubicacionActual\":\"PRODUCCION\"}"));
++
++        server.createContext("/api/garment-units/1/status", exchange -> {
++            lastPatchBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
++            respond(exchange, 200,
++                    "{\"id\":1,\"estadoProduccion\":\"APROBADA\",\"estadoComercial\":\"NO_DISPONIBLE\",\"ubicacionActual\":\"PRODUCCION\"}");
++        });
++
++        server.createContext("/api/garment-units/2/status", exchange -> respond(exchange, 400,
++                "{\"mensaje\":\"No se puede pasar la prenda de CREADA a APROBADA\",\"estado\":400}"));
++
++        server.createContext("/api/garment-units/404", exchange -> respond(exchange, 404,
++                "{\"mensaje\":\"Prenda no encontrada\",\"estado\":404}"));
++
++        server.start();
++        client = new GarmentClient("http://127.0.0.1:" + server.getAddress().getPort());
++    }
++
++    @AfterEach
++    void tearDown() {
++        server.stop(0);
++    }
++
++    private static void respond(com.sun.net.httpserver.HttpExchange exchange, int status, String body) throws IOException {
++        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
++        exchange.getResponseHeaders().add("Content-Type", "application/json");
++        exchange.sendResponseHeaders(status, bytes.length);
++        try (OutputStream output = exchange.getResponseBody()) {
++            output.write(bytes);
++        }
++    }
++
++    @Test
++    @DisplayName("Consulta el estado de una prenda")
++    void getsGarment() {
++        assertThat(client.getGarment(1L).estadoProduccion()).isEqualTo("EN_CALIDAD");
++    }
++
++    @Test
++    @DisplayName("Envía la nueva ubicación y estado comercial")
++    void updatesStatus() {
++        assertThat(client.updateLocation(1L, "BODEGA", "DISPONIBLE").estadoProduccion()).isEqualTo("APROBADA");
++        assertThat(lastPatchBody.get()).contains("\"ubicacionActual\":\"BODEGA\"").contains("\"estadoComercial\":\"DISPONIBLE\"");
++    }
++
++    @Test
++    @DisplayName("Traduce los errores de garment-service con su mismo mensaje")
++    void translatesErrors() {
++        assertThatThrownBy(() -> client.updateLocation(2L, "BODEGA", "DISPONIBLE"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessage("No se puede pasar la prenda de CREADA a APROBADA");
++
++        assertThatThrownBy(() -> client.getGarment(404L))
++                .isInstanceOf(ResourceNotFoundException.class);
++    }
++
++    @Test
++    @DisplayName("Si el servicio no responde, lanza un error de negocio claro")
++    void failsWhenServiceIsDown() {
++        GarmentClient offline = new GarmentClient("http://127.0.0.1:1");
++
++        assertThatThrownBy(() -> offline.getGarment(1L))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("No se pudo comunicar");
++    }
++}
+diff --git a/backend/inventory-service/src/test/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImplTest.java b/backend/inventory-service/src/test/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImplTest.java
+index 1d30894..2715cc4 100644
+--- a/backend/inventory-service/src/test/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImplTest.java
++++ b/backend/inventory-service/src/test/java/com/origincrow/inventoryservice/service/impl/InventoryMovementServiceImplTest.java
+@@ -1,8 +1,11 @@
+ package com.origincrow.inventoryservice.service.impl;
+ 
++import com.origincrow.inventoryservice.client.GarmentClient;
++import com.origincrow.inventoryservice.client.GarmentStatusResponse;
+ import com.origincrow.inventoryservice.dto.InventoryMovementRequest;
+ import com.origincrow.inventoryservice.dto.InventoryMovementResponse;
+ import com.origincrow.inventoryservice.entity.InventoryMovement;
++import com.origincrow.inventoryservice.exception.BusinessException;
+ import com.origincrow.inventoryservice.exception.ResourceNotFoundException;
+ import com.origincrow.inventoryservice.repository.InventoryMovementRepository;
+ import org.junit.jupiter.api.DisplayName;
+@@ -19,6 +22,9 @@ import java.util.Optional;
+ import static org.assertj.core.api.Assertions.assertThat;
+ import static org.assertj.core.api.Assertions.assertThatThrownBy;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyLong;
++import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+ 
+@@ -28,6 +34,9 @@ class InventoryMovementServiceImplTest {
+     @Mock
+     private InventoryMovementRepository inventoryMovementRepository;
+ 
++    @Mock
++    private GarmentClient garmentClient;
++
+     @InjectMocks
+     private InventoryMovementServiceImpl inventoryMovementService;
+ 
+@@ -37,6 +46,7 @@ class InventoryMovementServiceImplTest {
+         InventoryMovementRequest request = buildRequest();
+         InventoryMovement savedMovement = buildMovement();
+ 
++        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
+         when(inventoryMovementRepository.save(any(InventoryMovement.class))).thenReturn(savedMovement);
+ 
+         InventoryMovementResponse response = inventoryMovementService.createInventoryMovement(request);
+@@ -53,6 +63,7 @@ class InventoryMovementServiceImplTest {
+         assertThat(response.getFechaMovimiento()).isNotNull();
+ 
+         verify(inventoryMovementRepository).save(any(InventoryMovement.class));
++        verify(garmentClient).updateLocation(1L, "TIENDA_FISICA", "DISPONIBLE");
+     }
+ 
+     @Test
+@@ -151,6 +162,96 @@ class InventoryMovementServiceImplTest {
+         verify(inventoryMovementRepository).findByUbicacionDestino("TIENDA_FISICA");
+     }
+ 
++    private GarmentStatusResponse garment(String produccion, String comercial, String ubicacion) {
++        return new GarmentStatusResponse(1L, produccion, comercial, ubicacion);
++    }
++
++    @Test
++    @DisplayName("Usa la ubicación real de la prenda como origen si no se envía")
++    void fillsOriginFromGarment() {
++        InventoryMovementRequest request = buildRequest();
++        request.setUbicacionOrigen(null);
++        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
++        when(inventoryMovementRepository.save(any(InventoryMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
++
++        InventoryMovementResponse response = inventoryMovementService.createInventoryMovement(request);
++
++        assertThat(response.getUbicacionOrigen()).isEqualTo("BODEGA");
++    }
++
++    @Test
++    @DisplayName("Rechaza un origen que no coincide con la ubicación real")
++    void rejectsWrongOrigin() {
++        InventoryMovementRequest request = buildRequest();
++        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "PRODUCCION"));
++
++        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("La prenda está en PRODUCCION, no en BODEGA");
++
++        verify(garmentClient, never()).updateLocation(anyLong(), anyString(), anyString());
++    }
++
++    @Test
++    @DisplayName("No mueve prendas vendidas ni acepta estados desconocidos")
++    void rejectsSoldGarmentsAndUnknownStates() {
++        InventoryMovementRequest request = buildRequest();
++        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "VENDIDA", "CLIENTE"));
++
++        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("ya fue vendida");
++
++        InventoryMovementRequest badState = buildRequest();
++        badState.setEstadoInventario("PERDIDA");
++        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
++
++        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(badState))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("Estado de inventario no válido");
++    }
++
++    @Test
++    @DisplayName("Rechaza un movimiento que no cambia nada")
++    void rejectsNoOpMovement() {
++        InventoryMovementRequest request = buildRequest();
++        request.setUbicacionDestino("BODEGA");
++        request.setEstadoInventario("NO_DISPONIBLE");
++        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
++
++        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("ya está en BODEGA");
++    }
++
++    @Test
++    @DisplayName("Si garment-service rechaza el cambio, no se guarda el movimiento")
++    void doesNotSaveWhenGarmentRejects() {
++        InventoryMovementRequest request = buildRequest();
++        when(garmentClient.getGarment(1L)).thenReturn(garment("EN_CALIDAD", "NO_DISPONIBLE", "BODEGA"));
++        when(garmentClient.updateLocation(1L, "TIENDA_FISICA", "DISPONIBLE"))
++                .thenThrow(new BusinessException("Solo una prenda aprobada por control de calidad puede estar disponible para la venta"));
++
++        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("control de calidad");
++
++        verify(inventoryMovementRepository, never()).save(any(InventoryMovement.class));
++    }
++
++    @Test
++    @DisplayName("Si falla al guardar el movimiento, devuelve la prenda a su estado anterior")
++    void restoresGarmentWhenSaveFails() {
++        InventoryMovementRequest request = buildRequest();
++        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
++        when(inventoryMovementRepository.save(any(InventoryMovement.class))).thenThrow(new IllegalStateException("BD caída"));
++
++        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
++                .isInstanceOf(IllegalStateException.class);
++
++        verify(garmentClient).updateLocation(1L, "BODEGA", "NO_DISPONIBLE");
++    }
++
+     private InventoryMovementRequest buildRequest() {
+         InventoryMovementRequest request = new InventoryMovementRequest();
+         request.setGarmentUnitId(1L);
+diff --git a/backend/inventory-service/src/test/resources/config/application.properties b/backend/inventory-service/src/test/resources/config/application.properties
+new file mode 100644
+index 0000000..2cdb66d
+--- /dev/null
++++ b/backend/inventory-service/src/test/resources/config/application.properties
+@@ -0,0 +1,8 @@
++# Configuración solo para pruebas: base de datos en memoria, sin depender de MySQL ni Docker.
++spring.datasource.url=jdbc:h2:mem:inventory_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
++spring.jpa.hibernate.ddl-auto=create-drop
++spring.jpa.show-sql=false
+diff --git a/backend/production-service/pom.xml b/backend/production-service/pom.xml
+index c799716..c5dae68 100644
+--- a/backend/production-service/pom.xml
++++ b/backend/production-service/pom.xml
+@@ -53,6 +53,11 @@
+ 			<artifactId>lombok</artifactId>
+ 			<optional>true</optional>
+ 		</dependency>
++		<dependency>
++			<groupId>com.h2database</groupId>
++			<artifactId>h2</artifactId>
++			<scope>test</scope>
++		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-test</artifactId>
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/client/GarmentStatusClient.java b/backend/production-service/src/main/java/com/origincrow/productionservice/client/GarmentStatusClient.java
+new file mode 100644
+index 0000000..8e2c2b2
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/client/GarmentStatusClient.java
+@@ -0,0 +1,84 @@
++package com.origincrow.productionservice.client;
++
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.exception.ResourceNotFoundException;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.stereotype.Component;
++import org.springframework.web.client.RestClient;
++import org.springframework.web.client.RestClientException;
++import org.springframework.web.client.RestClientResponseException;
++
++import java.util.Map;
++
++/**
++ * Consulta y cambia el estado de producción de una prenda en garment-service.
++ * Las reglas de qué cambio es válido viven en garment-service; aquí solo se
++ * traduce su respuesta de error a una excepción con el mismo mensaje.
++ */
++@Component
++public class GarmentStatusClient {
++
++    private static final String SERVICIO_NO_DISPONIBLE = "No se pudo comunicar con el servicio de prendas";
++
++    private final RestClient restClient;
++
++    public GarmentStatusClient(@Value("${origin.services.garment-url:http://localhost:8083}") String garmentServiceUrl) {
++        this.restClient = RestClient.create(garmentServiceUrl);
++    }
++
++    public GarmentStatusResponse getGarment(Long garmentUnitId) {
++        try {
++            GarmentStatusResponse response = restClient.get()
++                    .uri("/api/garment-units/{id}", garmentUnitId)
++                    .retrieve()
++                    .body(GarmentStatusResponse.class);
++
++            if (response == null) {
++                throw new ResourceNotFoundException("Prenda no encontrada");
++            }
++
++            return response;
++        } catch (RestClientResponseException exception) {
++            throw translate(exception);
++        } catch (RestClientException exception) {
++            throw new BusinessException(SERVICIO_NO_DISPONIBLE);
++        }
++    }
++
++    public GarmentStatusResponse updateProductionStatus(Long garmentUnitId, String estadoProduccion) {
++        try {
++            return restClient.patch()
++                    .uri("/api/garment-units/{id}/status", garmentUnitId)
++                    .contentType(MediaType.APPLICATION_JSON)
++                    .body(Map.of("estadoProduccion", estadoProduccion))
++                    .retrieve()
++                    .body(GarmentStatusResponse.class);
++        } catch (RestClientResponseException exception) {
++            throw translate(exception);
++        } catch (RestClientException exception) {
++            throw new BusinessException(SERVICIO_NO_DISPONIBLE);
++        }
++    }
++
++    private RuntimeException translate(RestClientResponseException exception) {
++        if (exception.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
++            return new ResourceNotFoundException("Prenda no encontrada");
++        }
++
++        String mensaje = null;
++
++        try {
++            RemoteError remoteError = exception.getResponseBodyAs(RemoteError.class);
++            mensaje = remoteError == null ? null : remoteError.mensaje();
++        } catch (RuntimeException ignored) {
++            // El cuerpo no tenía el formato esperado: se usa el mensaje genérico.
++        }
++
++        return new BusinessException(mensaje == null || mensaje.isBlank() ? SERVICIO_NO_DISPONIBLE : mensaje);
++    }
++
++    record RemoteError(String mensaje) {
++    }
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/client/GarmentStatusResponse.java b/backend/production-service/src/main/java/com/origincrow/productionservice/client/GarmentStatusResponse.java
+new file mode 100644
+index 0000000..8ab9a7f
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/client/GarmentStatusResponse.java
+@@ -0,0 +1,10 @@
++package com.origincrow.productionservice.client;
++
++/** Estado actual de una prenda según garment-service. */
++public record GarmentStatusResponse(
++        Long id,
++        String estadoProduccion,
++        String estadoComercial,
++        String ubicacionActual
++) {
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/controller/ProductionFlowController.java b/backend/production-service/src/main/java/com/origincrow/productionservice/controller/ProductionFlowController.java
+new file mode 100644
+index 0000000..559cfa0
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/controller/ProductionFlowController.java
+@@ -0,0 +1,24 @@
++package com.origincrow.productionservice.controller;
++
++import com.origincrow.productionservice.dto.FinishProductionResponse;
++import com.origincrow.productionservice.service.interfaces.ProductionFlowService;
++import lombok.RequiredArgsConstructor;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/api/production-steps")
++@RequiredArgsConstructor
++public class ProductionFlowController {
++
++    private final ProductionFlowService productionFlowService;
++
++    /** HU14: termina la producción si el checklist obligatorio está completo. */
++    @PostMapping("/garment-unit/{garmentUnitId}/finish")
++    public ResponseEntity<FinishProductionResponse> finishProduction(@PathVariable Long garmentUnitId) {
++        return ResponseEntity.ok(productionFlowService.finishProduction(garmentUnitId));
++    }
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/controller/QualityReviewController.java b/backend/production-service/src/main/java/com/origincrow/productionservice/controller/QualityReviewController.java
+new file mode 100644
+index 0000000..9bdd6c2
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/controller/QualityReviewController.java
+@@ -0,0 +1,46 @@
++package com.origincrow.productionservice.controller;
++
++import com.origincrow.productionservice.dto.QualityReviewRequest;
++import com.origincrow.productionservice.dto.QualityReviewResponse;
++import com.origincrow.productionservice.service.interfaces.QualityReviewService;
++import jakarta.validation.Valid;
++import lombok.RequiredArgsConstructor;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++import java.util.List;
++
++@RestController
++@RequestMapping("/api/quality-reviews")
++@RequiredArgsConstructor
++public class QualityReviewController {
++
++    private final QualityReviewService qualityReviewService;
++
++    /** X-User-Id lo agrega el API Gateway con el usuario autenticado; no lo envía el cliente. */
++    @PostMapping
++    public ResponseEntity<QualityReviewResponse> createReview(
++            @Valid @RequestBody QualityReviewRequest request,
++            @RequestHeader(value = "X-User-Id", required = false) Long revisorId
++    ) {
++        return ResponseEntity.status(HttpStatus.CREATED)
++                .body(qualityReviewService.createReview(request, revisorId));
++    }
++
++    @GetMapping
++    public ResponseEntity<List<QualityReviewResponse>> getAllReviews() {
++        return ResponseEntity.ok(qualityReviewService.getAllReviews());
++    }
++
++    @GetMapping("/garment-unit/{garmentUnitId}")
++    public ResponseEntity<List<QualityReviewResponse>> getReviewsByGarmentUnit(@PathVariable Long garmentUnitId) {
++        return ResponseEntity.ok(qualityReviewService.getReviewsByGarmentUnit(garmentUnitId));
++    }
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/dto/FinishProductionResponse.java b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/FinishProductionResponse.java
+new file mode 100644
+index 0000000..9620e66
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/FinishProductionResponse.java
+@@ -0,0 +1,10 @@
++package com.origincrow.productionservice.dto;
++
++public record FinishProductionResponse(
++        Long garmentUnitId,
++        String estadoProduccion,
++        long pasosCompletados,
++        long pasosTotales,
++        String mensaje
++) {
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepRequest.java b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepRequest.java
+index c12f365..c10ed8a 100644
+--- a/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepRequest.java
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepRequest.java
+@@ -22,4 +22,7 @@ public class ProductionStepRequest {
+     private String observacion;
+ 
+     private Long responsableId;
++
++    /** Opcional. Si no se envía, el paso es obligatorio. */
++    private Boolean obligatorio;
+ }
+\ No newline at end of file
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepResponse.java b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepResponse.java
+index acd783f..cb01a60 100644
+--- a/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepResponse.java
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/ProductionStepResponse.java
+@@ -28,4 +28,6 @@ public class ProductionStepResponse {
+     private LocalDateTime fechaCreacion;
+ 
+     private LocalDateTime fechaCompletado;
++
++    private Boolean obligatorio;
+ }
+\ No newline at end of file
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/dto/QualityReviewRequest.java b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/QualityReviewRequest.java
+new file mode 100644
+index 0000000..4ce5c25
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/QualityReviewRequest.java
+@@ -0,0 +1,43 @@
++package com.origincrow.productionservice.dto;
++
++import jakarta.validation.constraints.NotNull;
++import jakarta.validation.constraints.Size;
++
++/**
++ * Checklist de control de calidad. La prenda se aprueba solo si todos los puntos son correctos.
++ */
++public record QualityReviewRequest(
++        @NotNull(message = "La prenda es obligatoria")
++        Long garmentUnitId,
++
++        @NotNull(message = "Indique si la talla es correcta")
++        Boolean tallaCorrecta,
++
++        @NotNull(message = "Indique si el color es correcto")
++        Boolean colorCorrecto,
++
++        @NotNull(message = "Indique si el diseño es correcto")
++        Boolean disenoCorrecto,
++
++        @NotNull(message = "Indique si el estampado es correcto")
++        Boolean estampadoCorrecto,
++
++        @NotNull(message = "Indique si el acabado es correcto")
++        Boolean acabadoCorrecto,
++
++        @NotNull(message = "Indique si el QR funciona")
++        Boolean qrFunciona,
++
++        @Size(max = 1000, message = "La observación no puede superar 1000 caracteres")
++        String observacion
++) {
++
++    public boolean allChecksPassed() {
++        return Boolean.TRUE.equals(tallaCorrecta)
++                && Boolean.TRUE.equals(colorCorrecto)
++                && Boolean.TRUE.equals(disenoCorrecto)
++                && Boolean.TRUE.equals(estampadoCorrecto)
++                && Boolean.TRUE.equals(acabadoCorrecto)
++                && Boolean.TRUE.equals(qrFunciona);
++    }
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/dto/QualityReviewResponse.java b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/QualityReviewResponse.java
+new file mode 100644
+index 0000000..3312ace
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/dto/QualityReviewResponse.java
+@@ -0,0 +1,19 @@
++package com.origincrow.productionservice.dto;
++
++import java.time.LocalDateTime;
++
++public record QualityReviewResponse(
++        Long id,
++        Long garmentUnitId,
++        String resultado,
++        Boolean tallaCorrecta,
++        Boolean colorCorrecto,
++        Boolean disenoCorrecto,
++        Boolean estampadoCorrecto,
++        Boolean acabadoCorrecto,
++        Boolean qrFunciona,
++        String observacion,
++        Long revisorId,
++        LocalDateTime fechaRevision
++) {
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/entity/ProductionStep.java b/backend/production-service/src/main/java/com/origincrow/productionservice/entity/ProductionStep.java
+index 08ccbb1..9dc3191 100644
+--- a/backend/production-service/src/main/java/com/origincrow/productionservice/entity/ProductionStep.java
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/entity/ProductionStep.java
+@@ -39,4 +39,12 @@ public class ProductionStep {
+ 
+     @Column(name = "fecha_completado")
+     private LocalDateTime fechaCompletado;
++
++    /** Si es obligatorio, la prenda no puede pasar a control de calidad sin completarlo (HU14). */
++    @Column(name = "obligatorio")
++    private Boolean obligatorio = Boolean.TRUE;
++
++    public boolean isRequired() {
++        return obligatorio == null || obligatorio;
++    }
+ }
+\ No newline at end of file
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/entity/QualityReview.java b/backend/production-service/src/main/java/com/origincrow/productionservice/entity/QualityReview.java
+new file mode 100644
+index 0000000..1552562
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/entity/QualityReview.java
+@@ -0,0 +1,60 @@
++package com.origincrow.productionservice.entity;
++
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.GeneratedValue;
++import jakarta.persistence.GenerationType;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++import lombok.Getter;
++import lombok.NoArgsConstructor;
++import lombok.Setter;
++
++import java.time.LocalDateTime;
++
++/** Revisión de control de calidad de una prenda (HU15). */
++@Getter
++@Setter
++@NoArgsConstructor
++@Entity
++@Table(name = "quality_reviews")
++public class QualityReview {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(name = "garment_unit_id", nullable = false)
++    private Long garmentUnitId;
++
++    /** APROBADA o RECHAZADA. */
++    @Column(nullable = false)
++    private String resultado;
++
++    @Column(name = "talla_correcta", nullable = false)
++    private Boolean tallaCorrecta;
++
++    @Column(name = "color_correcto", nullable = false)
++    private Boolean colorCorrecto;
++
++    @Column(name = "diseno_correcto", nullable = false)
++    private Boolean disenoCorrecto;
++
++    @Column(name = "estampado_correcto", nullable = false)
++    private Boolean estampadoCorrecto;
++
++    @Column(name = "acabado_correcto", nullable = false)
++    private Boolean acabadoCorrecto;
++
++    @Column(name = "qr_funciona", nullable = false)
++    private Boolean qrFunciona;
++
++    @Column(length = 1000)
++    private String observacion;
++
++    @Column(name = "revisor_id")
++    private Long revisorId;
++
++    @Column(name = "fecha_revision", nullable = false)
++    private LocalDateTime fechaRevision;
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/exception/GlobalExceptionHandler.java b/backend/production-service/src/main/java/com/origincrow/productionservice/exception/GlobalExceptionHandler.java
+index 0a49f94..aa3d4fa 100644
+--- a/backend/production-service/src/main/java/com/origincrow/productionservice/exception/GlobalExceptionHandler.java
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/exception/GlobalExceptionHandler.java
+@@ -1,5 +1,7 @@
+ package com.origincrow.productionservice.exception;
+ 
++import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
++import org.springframework.http.converter.HttpMessageNotReadableException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+@@ -52,6 +54,30 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+     }
+ 
++    @ExceptionHandler(HttpMessageNotReadableException.class)
++    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El cuerpo de la petición no es un JSON válido o tiene un formato incorrecto",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
++    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El parámetro '" + ex.getName() + "' tiene un valor no válido",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+ 
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/repository/QualityReviewRepository.java b/backend/production-service/src/main/java/com/origincrow/productionservice/repository/QualityReviewRepository.java
+new file mode 100644
+index 0000000..7394623
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/repository/QualityReviewRepository.java
+@@ -0,0 +1,11 @@
++package com.origincrow.productionservice.repository;
++
++import com.origincrow.productionservice.entity.QualityReview;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++import java.util.List;
++
++public interface QualityReviewRepository extends JpaRepository<QualityReview, Long> {
++
++    List<QualityReview> findByGarmentUnitIdOrderByFechaRevisionDesc(Long garmentUnitId);
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/ProductionFlowServiceImpl.java b/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/ProductionFlowServiceImpl.java
+new file mode 100644
+index 0000000..3cca9bb
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/ProductionFlowServiceImpl.java
+@@ -0,0 +1,79 @@
++package com.origincrow.productionservice.service.impl;
++
++import com.origincrow.productionservice.client.GarmentStatusClient;
++import com.origincrow.productionservice.client.GarmentStatusResponse;
++import com.origincrow.productionservice.dto.FinishProductionResponse;
++import com.origincrow.productionservice.entity.ProductionStep;
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.repository.ProductionStepRepository;
++import com.origincrow.productionservice.service.interfaces.ProductionFlowService;
++import lombok.RequiredArgsConstructor;
++import org.springframework.stereotype.Service;
++
++import java.util.List;
++import java.util.Set;
++import java.util.stream.Collectors;
++
++/**
++ * Finaliza la producción de una prenda (HU14): solo si todos los pasos obligatorios
++ * del checklist están completados, la prenda pasa a control de calidad.
++ */
++@Service
++@RequiredArgsConstructor
++public class ProductionFlowServiceImpl implements ProductionFlowService {
++
++    static final String PASO_COMPLETADO = "COMPLETADO";
++    static final String CREADA = "CREADA";
++    static final String EN_PRODUCCION = "EN_PRODUCCION";
++    static final String EN_CALIDAD = "EN_CALIDAD";
++    static final String RECHAZADA = "RECHAZADA";
++
++    private static final Set<String> PUEDEN_INICIAR_PRODUCCION = Set.of(CREADA, RECHAZADA);
++
++    private final ProductionStepRepository productionStepRepository;
++    private final GarmentStatusClient garmentStatusClient;
++
++    @Override
++    public FinishProductionResponse finishProduction(Long garmentUnitId) {
++
++        List<ProductionStep> steps = productionStepRepository.findByGarmentUnitId(garmentUnitId);
++
++        if (steps.isEmpty()) {
++            throw new BusinessException("La prenda no tiene pasos de producción registrados");
++        }
++
++        List<String> pendientes = steps.stream()
++                .filter(ProductionStep::isRequired)
++                .filter(step -> !PASO_COMPLETADO.equals(step.getEstado()))
++                .map(ProductionStep::getNombrePaso)
++                .toList();
++
++        if (!pendientes.isEmpty()) {
++            throw new BusinessException("Faltan pasos obligatorios por completar: "
++                    + pendientes.stream().collect(Collectors.joining(", ")));
++        }
++
++        GarmentStatusResponse garment = garmentStatusClient.getGarment(garmentUnitId);
++        String estadoActual = garment.estadoProduccion();
++
++        if (PUEDEN_INICIAR_PRODUCCION.contains(estadoActual)) {
++            garmentStatusClient.updateProductionStatus(garmentUnitId, EN_PRODUCCION);
++        } else if (!EN_PRODUCCION.equals(estadoActual)) {
++            throw new BusinessException("La prenda ya terminó producción (estado: " + estadoActual + ")");
++        }
++
++        GarmentStatusResponse updated = garmentStatusClient.updateProductionStatus(garmentUnitId, EN_CALIDAD);
++
++        long completados = steps.stream()
++                .filter(step -> PASO_COMPLETADO.equals(step.getEstado()))
++                .count();
++
++        return new FinishProductionResponse(
++                garmentUnitId,
++                updated == null ? EN_CALIDAD : updated.estadoProduccion(),
++                completados,
++                steps.size(),
++                "Producción finalizada. La prenda pasó a control de calidad"
++        );
++    }
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/ProductionStepServiceImpl.java b/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/ProductionStepServiceImpl.java
+index d8365e2..99f6f68 100644
+--- a/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/ProductionStepServiceImpl.java
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/ProductionStepServiceImpl.java
+@@ -38,6 +38,7 @@ public class ProductionStepServiceImpl implements ProductionStepService {
+         productionStep.setResponsableId(request.getResponsableId());
+         productionStep.setFechaCreacion(LocalDateTime.now());
+         productionStep.setFechaCompletado(null);
++        productionStep.setObligatorio(request.getObligatorio() == null || request.getObligatorio());
+ 
+         ProductionStep savedProductionStep = productionStepRepository.save(productionStep);
+ 
+@@ -139,7 +140,8 @@ public class ProductionStepServiceImpl implements ProductionStepService {
+                 productionStep.getObservacion(),
+                 productionStep.getResponsableId(),
+                 productionStep.getFechaCreacion(),
+-                productionStep.getFechaCompletado()
++                productionStep.getFechaCompletado(),
++                productionStep.isRequired()
+         );
+     }
+ }
+\ No newline at end of file
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/QualityReviewServiceImpl.java b/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/QualityReviewServiceImpl.java
+new file mode 100644
+index 0000000..3bab543
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/service/impl/QualityReviewServiceImpl.java
+@@ -0,0 +1,105 @@
++package com.origincrow.productionservice.service.impl;
++
++import com.origincrow.productionservice.client.GarmentStatusClient;
++import com.origincrow.productionservice.client.GarmentStatusResponse;
++import com.origincrow.productionservice.dto.QualityReviewRequest;
++import com.origincrow.productionservice.dto.QualityReviewResponse;
++import com.origincrow.productionservice.entity.QualityReview;
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.repository.QualityReviewRepository;
++import com.origincrow.productionservice.service.interfaces.QualityReviewService;
++import lombok.RequiredArgsConstructor;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import java.time.LocalDateTime;
++import java.util.List;
++
++/**
++ * Control de calidad (HU15). Solo revisa prendas en EN_CALIDAD; si algún punto falla,
++ * la prenda se rechaza y la observación es obligatoria.
++ */
++@Service
++@RequiredArgsConstructor
++public class QualityReviewServiceImpl implements QualityReviewService {
++
++    static final String EN_CALIDAD = "EN_CALIDAD";
++    static final String APROBADA = "APROBADA";
++    static final String RECHAZADA = "RECHAZADA";
++
++    private final QualityReviewRepository qualityReviewRepository;
++    private final GarmentStatusClient garmentStatusClient;
++
++    @Override
++    @Transactional
++    public QualityReviewResponse createReview(QualityReviewRequest request, Long revisorId) {
++
++        GarmentStatusResponse garment = garmentStatusClient.getGarment(request.garmentUnitId());
++
++        if (!EN_CALIDAD.equals(garment.estadoProduccion())) {
++            throw new BusinessException("La prenda no está en control de calidad (estado: "
++                    + garment.estadoProduccion() + "). Finalice primero su producción");
++        }
++
++        boolean aprobada = request.allChecksPassed();
++        String observacion = request.observacion() == null ? null : request.observacion().trim();
++
++        if (!aprobada && (observacion == null || observacion.isEmpty())) {
++            throw new BusinessException("Debe registrar una observación al rechazar la prenda");
++        }
++
++        QualityReview review = new QualityReview();
++        review.setGarmentUnitId(request.garmentUnitId());
++        review.setResultado(aprobada ? APROBADA : RECHAZADA);
++        review.setTallaCorrecta(request.tallaCorrecta());
++        review.setColorCorrecto(request.colorCorrecto());
++        review.setDisenoCorrecto(request.disenoCorrecto());
++        review.setEstampadoCorrecto(request.estampadoCorrecto());
++        review.setAcabadoCorrecto(request.acabadoCorrecto());
++        review.setQrFunciona(request.qrFunciona());
++        review.setObservacion(observacion);
++        review.setRevisorId(revisorId);
++        review.setFechaRevision(LocalDateTime.now());
++
++        // Se guarda primero dentro de la transacción: si garment-service rechaza el cambio,
++        // la excepción deshace también la revisión y no quedan datos inconsistentes.
++        QualityReview saved = qualityReviewRepository.save(review);
++
++        garmentStatusClient.updateProductionStatus(request.garmentUnitId(), saved.getResultado());
++
++        return mapToResponse(saved);
++    }
++
++    @Override
++    public List<QualityReviewResponse> getAllReviews() {
++        return qualityReviewRepository.findAll()
++                .stream()
++                .map(this::mapToResponse)
++                .toList();
++    }
++
++    @Override
++    public List<QualityReviewResponse> getReviewsByGarmentUnit(Long garmentUnitId) {
++        return qualityReviewRepository.findByGarmentUnitIdOrderByFechaRevisionDesc(garmentUnitId)
++                .stream()
++                .map(this::mapToResponse)
++                .toList();
++    }
++
++    private QualityReviewResponse mapToResponse(QualityReview review) {
++        return new QualityReviewResponse(
++                review.getId(),
++                review.getGarmentUnitId(),
++                review.getResultado(),
++                review.getTallaCorrecta(),
++                review.getColorCorrecto(),
++                review.getDisenoCorrecto(),
++                review.getEstampadoCorrecto(),
++                review.getAcabadoCorrecto(),
++                review.getQrFunciona(),
++                review.getObservacion(),
++                review.getRevisorId(),
++                review.getFechaRevision()
++        );
++    }
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/service/interfaces/ProductionFlowService.java b/backend/production-service/src/main/java/com/origincrow/productionservice/service/interfaces/ProductionFlowService.java
+new file mode 100644
+index 0000000..2c4a814
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/service/interfaces/ProductionFlowService.java
+@@ -0,0 +1,8 @@
++package com.origincrow.productionservice.service.interfaces;
++
++import com.origincrow.productionservice.dto.FinishProductionResponse;
++
++public interface ProductionFlowService {
++
++    FinishProductionResponse finishProduction(Long garmentUnitId);
++}
+diff --git a/backend/production-service/src/main/java/com/origincrow/productionservice/service/interfaces/QualityReviewService.java b/backend/production-service/src/main/java/com/origincrow/productionservice/service/interfaces/QualityReviewService.java
+new file mode 100644
+index 0000000..3ad2bd7
+--- /dev/null
++++ b/backend/production-service/src/main/java/com/origincrow/productionservice/service/interfaces/QualityReviewService.java
+@@ -0,0 +1,15 @@
++package com.origincrow.productionservice.service.interfaces;
++
++import com.origincrow.productionservice.dto.QualityReviewRequest;
++import com.origincrow.productionservice.dto.QualityReviewResponse;
++
++import java.util.List;
++
++public interface QualityReviewService {
++
++    QualityReviewResponse createReview(QualityReviewRequest request, Long revisorId);
++
++    List<QualityReviewResponse> getAllReviews();
++
++    List<QualityReviewResponse> getReviewsByGarmentUnit(Long garmentUnitId);
++}
+diff --git a/backend/production-service/src/main/resources/application.properties b/backend/production-service/src/main/resources/application.properties
+index f91a578..5e4ed95 100644
+--- a/backend/production-service/src/main/resources/application.properties
++++ b/backend/production-service/src/main/resources/application.properties
+@@ -12,4 +12,7 @@ spring.jpa.properties.hibernate.format_sql=true
+ spring.jpa.open-in-view=false
+ 
+ origin.services.catalog-url=${CATALOG_SERVICE_URL:http://localhost:8082}
+-origin.services.garment-url=${GARMENT_SERVICE_URL:http://localhost:8083}
+\ No newline at end of file
++origin.services.garment-url=${GARMENT_SERVICE_URL:http://localhost:8083}
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
+diff --git a/backend/production-service/src/test/java/com/origincrow/productionservice/client/GarmentStatusClientTest.java b/backend/production-service/src/test/java/com/origincrow/productionservice/client/GarmentStatusClientTest.java
+new file mode 100644
+index 0000000..6a3ad5c
+--- /dev/null
++++ b/backend/production-service/src/test/java/com/origincrow/productionservice/client/GarmentStatusClientTest.java
+@@ -0,0 +1,96 @@
++package com.origincrow.productionservice.client;
++
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.exception.ResourceNotFoundException;
++import com.sun.net.httpserver.HttpServer;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.io.IOException;
++import java.io.OutputStream;
++import java.net.InetSocketAddress;
++import java.nio.charset.StandardCharsets;
++import java.util.concurrent.atomic.AtomicReference;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++class GarmentStatusClientTest {
++
++    private HttpServer server;
++    private GarmentStatusClient client;
++    private final AtomicReference<String> lastPatchBody = new AtomicReference<>();
++
++    @BeforeEach
++    void setUp() throws IOException {
++        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
++
++        server.createContext("/api/garment-units/1", exchange -> respond(exchange, 200,
++                "{\"id\":1,\"estadoProduccion\":\"EN_CALIDAD\",\"estadoComercial\":\"NO_DISPONIBLE\",\"ubicacionActual\":\"PRODUCCION\"}"));
++
++        server.createContext("/api/garment-units/1/status", exchange -> {
++            lastPatchBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
++            respond(exchange, 200,
++                    "{\"id\":1,\"estadoProduccion\":\"APROBADA\",\"estadoComercial\":\"NO_DISPONIBLE\",\"ubicacionActual\":\"PRODUCCION\"}");
++        });
++
++        server.createContext("/api/garment-units/2/status", exchange -> respond(exchange, 400,
++                "{\"mensaje\":\"No se puede pasar la prenda de CREADA a APROBADA\",\"estado\":400}"));
++
++        server.createContext("/api/garment-units/404", exchange -> respond(exchange, 404,
++                "{\"mensaje\":\"Prenda no encontrada\",\"estado\":404}"));
++
++        server.start();
++        client = new GarmentStatusClient("http://127.0.0.1:" + server.getAddress().getPort());
++    }
++
++    @AfterEach
++    void tearDown() {
++        server.stop(0);
++    }
++
++    private static void respond(com.sun.net.httpserver.HttpExchange exchange, int status, String body) throws IOException {
++        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
++        exchange.getResponseHeaders().add("Content-Type", "application/json");
++        exchange.sendResponseHeaders(status, bytes.length);
++        try (OutputStream output = exchange.getResponseBody()) {
++            output.write(bytes);
++        }
++    }
++
++    @Test
++    @DisplayName("Consulta el estado de una prenda")
++    void getsGarment() {
++        assertThat(client.getGarment(1L).estadoProduccion()).isEqualTo("EN_CALIDAD");
++    }
++
++    @Test
++    @DisplayName("Envía el nuevo estado de producción")
++    void updatesStatus() {
++        assertThat(client.updateProductionStatus(1L, "APROBADA").estadoProduccion()).isEqualTo("APROBADA");
++        assertThat(lastPatchBody.get()).contains("\"estadoProduccion\":\"APROBADA\"");
++    }
++
++    @Test
++    @DisplayName("Traduce los errores de garment-service con su mismo mensaje")
++    void translatesErrors() {
++        assertThatThrownBy(() -> client.updateProductionStatus(2L, "APROBADA"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessage("No se puede pasar la prenda de CREADA a APROBADA");
++
++        assertThatThrownBy(() -> client.getGarment(404L))
++                .isInstanceOf(ResourceNotFoundException.class);
++    }
++
++    @Test
++    @DisplayName("Si el servicio no responde, lanza un error de negocio claro")
++    void failsWhenServiceIsDown() {
++        GarmentStatusClient offline = new GarmentStatusClient("http://127.0.0.1:1");
++
++        assertThatThrownBy(() -> offline.getGarment(1L))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("No se pudo comunicar");
++    }
++}
+diff --git a/backend/production-service/src/test/java/com/origincrow/productionservice/controller/ProductionFlowControllerTest.java b/backend/production-service/src/test/java/com/origincrow/productionservice/controller/ProductionFlowControllerTest.java
+new file mode 100644
+index 0000000..21132da
+--- /dev/null
++++ b/backend/production-service/src/test/java/com/origincrow/productionservice/controller/ProductionFlowControllerTest.java
+@@ -0,0 +1,48 @@
++package com.origincrow.productionservice.controller;
++
++import com.origincrow.productionservice.dto.FinishProductionResponse;
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.service.interfaces.ProductionFlowService;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.test.context.bean.override.mockito.MockitoBean;
++import org.springframework.test.web.servlet.MockMvc;
++
++import static org.mockito.Mockito.when;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++@WebMvcTest(ProductionFlowController.class)
++class ProductionFlowControllerTest {
++
++    @Autowired
++    private MockMvc mockMvc;
++
++    @MockitoBean
++    private ProductionFlowService productionFlowService;
++
++    @Test
++    @DisplayName("POST finish devuelve la prenda en calidad")
++    void finishesProduction() throws Exception {
++        when(productionFlowService.finishProduction(7L))
++                .thenReturn(new FinishProductionResponse(7L, "EN_CALIDAD", 3, 3, "ok"));
++
++        mockMvc.perform(post("/api/production-steps/garment-unit/7/finish"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.estadoProduccion").value("EN_CALIDAD"));
++    }
++
++    @Test
++    @DisplayName("POST finish responde 400 si faltan pasos")
++    void returnsBadRequestWhenStepsMissing() throws Exception {
++        when(productionFlowService.finishProduction(7L))
++                .thenThrow(new BusinessException("Faltan pasos obligatorios por completar: ESTAMPADO"));
++
++        mockMvc.perform(post("/api/production-steps/garment-unit/7/finish"))
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.mensaje").value("Faltan pasos obligatorios por completar: ESTAMPADO"));
++    }
++}
+diff --git a/backend/production-service/src/test/java/com/origincrow/productionservice/controller/ProductionStepControllerTest.java b/backend/production-service/src/test/java/com/origincrow/productionservice/controller/ProductionStepControllerTest.java
+index cfd544b..74a2f94 100644
+--- a/backend/production-service/src/test/java/com/origincrow/productionservice/controller/ProductionStepControllerTest.java
++++ b/backend/production-service/src/test/java/com/origincrow/productionservice/controller/ProductionStepControllerTest.java
+@@ -126,7 +126,8 @@ class ProductionStepControllerTest {
+                 "Estampado iniciado",
+                 2L,
+                 LocalDateTime.now(),
+-                null
++                null,
++                true
+         );
+ 
+         when(productionStepService.updateProductionStep(any(Long.class), any(ProductionStepUpdateRequest.class)))
+@@ -159,7 +160,8 @@ class ProductionStepControllerTest {
+                 "Estampado realizado correctamente",
+                 2L,
+                 LocalDateTime.now(),
+-                LocalDateTime.now()
++                LocalDateTime.now(),
++                true
+         );
+ 
+         when(productionStepService.completeProductionStep(any(Long.class), any(ProductionStepUpdateRequest.class)))
+@@ -203,7 +205,8 @@ class ProductionStepControllerTest {
+                 "Paso inicial de estampado",
+                 1L,
+                 LocalDateTime.now(),
+-                null
++                null,
++                true
+         );
+     }
+ }
+\ No newline at end of file
+diff --git a/backend/production-service/src/test/java/com/origincrow/productionservice/controller/QualityReviewControllerTest.java b/backend/production-service/src/test/java/com/origincrow/productionservice/controller/QualityReviewControllerTest.java
+new file mode 100644
+index 0000000..b8cc2f5
+--- /dev/null
++++ b/backend/production-service/src/test/java/com/origincrow/productionservice/controller/QualityReviewControllerTest.java
+@@ -0,0 +1,92 @@
++package com.origincrow.productionservice.controller;
++
++import com.origincrow.productionservice.dto.QualityReviewRequest;
++import com.origincrow.productionservice.dto.QualityReviewResponse;
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.service.interfaces.QualityReviewService;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.test.context.bean.override.mockito.MockitoBean;
++import org.springframework.test.web.servlet.MockMvc;
++
++import java.time.LocalDateTime;
++import java.util.List;
++
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.when;
++import static org.springframework.http.MediaType.APPLICATION_JSON;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++@WebMvcTest(QualityReviewController.class)
++class QualityReviewControllerTest {
++
++    private static final String BODY = """
++            {"garmentUnitId":3,"tallaCorrecta":true,"colorCorrecto":true,"disenoCorrecto":true,
++             "estampadoCorrecto":true,"acabadoCorrecto":true,"qrFunciona":true}
++            """;
++
++    @Autowired
++    private MockMvc mockMvc;
++
++    @MockitoBean
++    private QualityReviewService qualityReviewService;
++
++    private QualityReviewResponse response() {
++        return new QualityReviewResponse(1L, 3L, "APROBADA", true, true, true, true, true, true,
++                null, 4L, LocalDateTime.now());
++    }
++
++    @Test
++    @DisplayName("POST crea la revisión usando el usuario que envía el gateway")
++    void createsReview() throws Exception {
++        when(qualityReviewService.createReview(any(QualityReviewRequest.class), eq(4L))).thenReturn(response());
++
++        mockMvc.perform(post("/api/quality-reviews")
++                        .header("X-User-Id", "4")
++                        .contentType(APPLICATION_JSON)
++                        .content(BODY))
++                .andExpect(status().isCreated())
++                .andExpect(jsonPath("$.resultado").value("APROBADA"));
++    }
++
++    @Test
++    @DisplayName("POST valida que vengan todos los puntos del checklist")
++    void validatesChecklist() throws Exception {
++        mockMvc.perform(post("/api/quality-reviews")
++                        .contentType(APPLICATION_JSON)
++                        .content("{\"garmentUnitId\":3}"))
++                .andExpect(status().isBadRequest());
++    }
++
++    @Test
++    @DisplayName("Errores de negocio responden 400 y JSON mal formado también")
++    void businessAndMalformedErrors() throws Exception {
++        when(qualityReviewService.createReview(any(QualityReviewRequest.class), any()))
++                .thenThrow(new BusinessException("Debe registrar una observación al rechazar la prenda"));
++
++        mockMvc.perform(post("/api/quality-reviews").contentType(APPLICATION_JSON).content(BODY))
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.mensaje").value("Debe registrar una observación al rechazar la prenda"));
++
++        mockMvc.perform(post("/api/quality-reviews").contentType(APPLICATION_JSON).content("{malo"))
++                .andExpect(status().isBadRequest());
++    }
++
++    @Test
++    @DisplayName("GET lista revisiones")
++    void listsReviews() throws Exception {
++        when(qualityReviewService.getAllReviews()).thenReturn(List.of(response()));
++        when(qualityReviewService.getReviewsByGarmentUnit(3L)).thenReturn(List.of(response()));
++
++        mockMvc.perform(get("/api/quality-reviews")).andExpect(status().isOk());
++        mockMvc.perform(get("/api/quality-reviews/garment-unit/3"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$[0].garmentUnitId").value(3));
++    }
++}
+diff --git a/backend/production-service/src/test/java/com/origincrow/productionservice/service/impl/ProductionFlowServiceImplTest.java b/backend/production-service/src/test/java/com/origincrow/productionservice/service/impl/ProductionFlowServiceImplTest.java
+new file mode 100644
+index 0000000..f8e1eff
+--- /dev/null
++++ b/backend/production-service/src/test/java/com/origincrow/productionservice/service/impl/ProductionFlowServiceImplTest.java
+@@ -0,0 +1,122 @@
++package com.origincrow.productionservice.service.impl;
++
++import com.origincrow.productionservice.client.GarmentStatusClient;
++import com.origincrow.productionservice.client.GarmentStatusResponse;
++import com.origincrow.productionservice.dto.FinishProductionResponse;
++import com.origincrow.productionservice.entity.ProductionStep;
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.repository.ProductionStepRepository;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import java.util.List;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.mockito.ArgumentMatchers.anyLong;
++import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.Mockito.inOrder;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++@ExtendWith(MockitoExtension.class)
++class ProductionFlowServiceImplTest {
++
++    @Mock
++    private ProductionStepRepository productionStepRepository;
++
++    @Mock
++    private GarmentStatusClient garmentStatusClient;
++
++    @InjectMocks
++    private ProductionFlowServiceImpl productionFlowService;
++
++    private ProductionStep step(String nombre, String estado, Boolean obligatorio) {
++        ProductionStep step = new ProductionStep();
++        step.setGarmentUnitId(7L);
++        step.setNombrePaso(nombre);
++        step.setEstado(estado);
++        step.setObligatorio(obligatorio);
++        return step;
++    }
++
++    private GarmentStatusResponse garment(String estadoProduccion) {
++        return new GarmentStatusResponse(7L, estadoProduccion, "NO_DISPONIBLE", "PRODUCCION");
++    }
++
++    @Test
++    @DisplayName("Sin pasos registrados no se puede finalizar")
++    void failsWithoutSteps() {
++        when(productionStepRepository.findByGarmentUnitId(7L)).thenReturn(List.of());
++
++        assertThatThrownBy(() -> productionFlowService.finishProduction(7L))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("no tiene pasos");
++    }
++
++    @Test
++    @DisplayName("Si falta un paso obligatorio, lo nombra y no cambia la prenda")
++    void failsWhenRequiredStepIsPending() {
++        when(productionStepRepository.findByGarmentUnitId(7L)).thenReturn(List.of(
++                step("CORTE", "COMPLETADO", true),
++                step("ESTAMPADO", "PENDIENTE", null),
++                step("EMPAQUE_REGALO", "PENDIENTE", false)
++        ));
++
++        assertThatThrownBy(() -> productionFlowService.finishProduction(7L))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("ESTAMPADO")
++                .hasMessageNotContaining("EMPAQUE_REGALO");
++
++        verify(garmentStatusClient, never()).updateProductionStatus(anyLong(), anyString());
++    }
++
++    @Test
++    @DisplayName("Una prenda recién creada pasa a producción y luego a calidad")
++    void moves_created_garment_to_quality() {
++        when(productionStepRepository.findByGarmentUnitId(7L)).thenReturn(List.of(
++                step("CORTE", "COMPLETADO", true),
++                step("EMPAQUE_REGALO", "PENDIENTE", false)
++        ));
++        when(garmentStatusClient.getGarment(7L)).thenReturn(garment("CREADA"));
++        when(garmentStatusClient.updateProductionStatus(7L, "EN_CALIDAD")).thenReturn(garment("EN_CALIDAD"));
++
++        FinishProductionResponse response = productionFlowService.finishProduction(7L);
++
++        assertThat(response.estadoProduccion()).isEqualTo("EN_CALIDAD");
++        assertThat(response.pasosCompletados()).isEqualTo(1);
++        assertThat(response.pasosTotales()).isEqualTo(2);
++
++        var order = inOrder(garmentStatusClient);
++        order.verify(garmentStatusClient).updateProductionStatus(7L, "EN_PRODUCCION");
++        order.verify(garmentStatusClient).updateProductionStatus(7L, "EN_CALIDAD");
++    }
++
++    @Test
++    @DisplayName("Una prenda en producción pasa directo a calidad")
++    void moves_in_production_garment_to_quality() {
++        when(productionStepRepository.findByGarmentUnitId(7L)).thenReturn(List.of(step("CORTE", "COMPLETADO", true)));
++        when(garmentStatusClient.getGarment(7L)).thenReturn(garment("EN_PRODUCCION"));
++        when(garmentStatusClient.updateProductionStatus(7L, "EN_CALIDAD")).thenReturn(garment("EN_CALIDAD"));
++
++        productionFlowService.finishProduction(7L);
++
++        verify(garmentStatusClient, never()).updateProductionStatus(7L, "EN_PRODUCCION");
++    }
++
++    @Test
++    @DisplayName("No finaliza una prenda que ya está en calidad o aprobada")
++    void failsWhenAlreadyFinished() {
++        when(productionStepRepository.findByGarmentUnitId(7L)).thenReturn(List.of(step("CORTE", "COMPLETADO", true)));
++        when(garmentStatusClient.getGarment(7L)).thenReturn(garment("APROBADA"));
++
++        assertThatThrownBy(() -> productionFlowService.finishProduction(7L))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("ya terminó producción");
++    }
++}
+diff --git a/backend/production-service/src/test/java/com/origincrow/productionservice/service/impl/QualityReviewServiceImplTest.java b/backend/production-service/src/test/java/com/origincrow/productionservice/service/impl/QualityReviewServiceImplTest.java
+new file mode 100644
+index 0000000..84c6f3b
+--- /dev/null
++++ b/backend/production-service/src/test/java/com/origincrow/productionservice/service/impl/QualityReviewServiceImplTest.java
+@@ -0,0 +1,123 @@
++package com.origincrow.productionservice.service.impl;
++
++import com.origincrow.productionservice.client.GarmentStatusClient;
++import com.origincrow.productionservice.client.GarmentStatusResponse;
++import com.origincrow.productionservice.dto.QualityReviewRequest;
++import com.origincrow.productionservice.dto.QualityReviewResponse;
++import com.origincrow.productionservice.entity.QualityReview;
++import com.origincrow.productionservice.exception.BusinessException;
++import com.origincrow.productionservice.repository.QualityReviewRepository;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import java.time.LocalDateTime;
++import java.util.List;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyLong;
++import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++@ExtendWith(MockitoExtension.class)
++class QualityReviewServiceImplTest {
++
++    @Mock
++    private QualityReviewRepository qualityReviewRepository;
++
++    @Mock
++    private GarmentStatusClient garmentStatusClient;
++
++    @InjectMocks
++    private QualityReviewServiceImpl qualityReviewService;
++
++    private QualityReviewRequest request(boolean estampadoCorrecto, String observacion) {
++        return new QualityReviewRequest(3L, true, true, true, estampadoCorrecto, true, true, observacion);
++    }
++
++    private void garmentIs(String estadoProduccion) {
++        when(garmentStatusClient.getGarment(3L))
++                .thenReturn(new GarmentStatusResponse(3L, estadoProduccion, "NO_DISPONIBLE", "PRODUCCION"));
++    }
++
++    private void saveReturnsArgument() {
++        when(qualityReviewRepository.save(any(QualityReview.class))).thenAnswer(invocation -> {
++            QualityReview review = invocation.getArgument(0);
++            review.setId(11L);
++            return review;
++        });
++    }
++
++    @Test
++    @DisplayName("Aprueba la prenda cuando todos los puntos son correctos")
++    void approvesWhenAllChecksPass() {
++        garmentIs("EN_CALIDAD");
++        saveReturnsArgument();
++
++        QualityReviewResponse response = qualityReviewService.createReview(request(true, null), 4L);
++
++        assertThat(response.resultado()).isEqualTo("APROBADA");
++        assertThat(response.revisorId()).isEqualTo(4L);
++        verify(garmentStatusClient).updateProductionStatus(3L, "APROBADA");
++    }
++
++    @Test
++    @DisplayName("Rechaza la prenda si un punto falla y guarda la observación")
++    void rejectsWhenACheckFails() {
++        garmentIs("EN_CALIDAD");
++        saveReturnsArgument();
++
++        QualityReviewResponse response = qualityReviewService.createReview(request(false, "  Estampado corrido  "), 4L);
++
++        assertThat(response.resultado()).isEqualTo("RECHAZADA");
++        assertThat(response.observacion()).isEqualTo("Estampado corrido");
++        verify(garmentStatusClient).updateProductionStatus(3L, "RECHAZADA");
++    }
++
++    @Test
++    @DisplayName("Exige observación al rechazar")
++    void requiresObservationOnRejection() {
++        garmentIs("EN_CALIDAD");
++
++        assertThatThrownBy(() -> qualityReviewService.createReview(request(false, " "), 4L))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("observación");
++
++        verify(qualityReviewRepository, never()).save(any(QualityReview.class));
++    }
++
++    @Test
++    @DisplayName("Solo revisa prendas que están en control de calidad")
++    void requiresGarmentInQuality() {
++        garmentIs("EN_PRODUCCION");
++
++        assertThatThrownBy(() -> qualityReviewService.createReview(request(true, null), 4L))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("Finalice primero");
++
++        verify(garmentStatusClient, never()).updateProductionStatus(anyLong(), anyString());
++    }
++
++    @Test
++    @DisplayName("Consulta revisiones")
++    void listsReviews() {
++        QualityReview review = new QualityReview();
++        review.setId(1L);
++        review.setGarmentUnitId(3L);
++        review.setResultado("APROBADA");
++        review.setFechaRevision(LocalDateTime.now());
++
++        when(qualityReviewRepository.findAll()).thenReturn(List.of(review));
++        when(qualityReviewRepository.findByGarmentUnitIdOrderByFechaRevisionDesc(3L)).thenReturn(List.of(review));
++
++        assertThat(qualityReviewService.getAllReviews()).hasSize(1);
++        assertThat(qualityReviewService.getReviewsByGarmentUnit(3L).get(0).resultado()).isEqualTo("APROBADA");
++    }
++}
+diff --git a/backend/production-service/src/test/resources/config/application.properties b/backend/production-service/src/test/resources/config/application.properties
+new file mode 100644
+index 0000000..d561fa3
+--- /dev/null
++++ b/backend/production-service/src/test/resources/config/application.properties
+@@ -0,0 +1,8 @@
++# Configuración solo para pruebas: base de datos en memoria, sin depender de MySQL ni Docker.
++spring.datasource.url=jdbc:h2:mem:production_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
++spring.jpa.hibernate.ddl-auto=create-drop
++spring.jpa.show-sql=false
+diff --git a/backend/qr-service/pom.xml b/backend/qr-service/pom.xml
+index 6226a5b..1294d11 100644
+--- a/backend/qr-service/pom.xml
++++ b/backend/qr-service/pom.xml
+@@ -53,6 +53,11 @@
+ 			<artifactId>lombok</artifactId>
+ 			<optional>true</optional>
+ 		</dependency>
++		<dependency>
++			<groupId>com.h2database</groupId>
++			<artifactId>h2</artifactId>
++			<scope>test</scope>
++		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-test</artifactId>
+diff --git a/backend/qr-service/src/main/java/com/origincrow/qrservice/exception/GlobalExceptionHandler.java b/backend/qr-service/src/main/java/com/origincrow/qrservice/exception/GlobalExceptionHandler.java
+index 4ad8be6..2a55283 100644
+--- a/backend/qr-service/src/main/java/com/origincrow/qrservice/exception/GlobalExceptionHandler.java
++++ b/backend/qr-service/src/main/java/com/origincrow/qrservice/exception/GlobalExceptionHandler.java
+@@ -1,5 +1,7 @@
+ package com.origincrow.qrservice.exception;
+ 
++import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
++import org.springframework.http.converter.HttpMessageNotReadableException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+@@ -52,6 +54,30 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+     }
+ 
++    @ExceptionHandler(HttpMessageNotReadableException.class)
++    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El cuerpo de la petición no es un JSON válido o tiene un formato incorrecto",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
++    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El parámetro '" + ex.getName() + "' tiene un valor no válido",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+ 
+diff --git a/backend/qr-service/src/main/resources/application.properties b/backend/qr-service/src/main/resources/application.properties
+index 831e858..19e1efb 100644
+--- a/backend/qr-service/src/main/resources/application.properties
++++ b/backend/qr-service/src/main/resources/application.properties
+@@ -14,4 +14,7 @@ spring.jpa.open-in-view=false
+ app.public-base-url=${APP_PUBLIC_BASE_URL:http://localhost:8080}
+ 
+ origin.services.catalog-url=${CATALOG_SERVICE_URL:http://localhost:8082}
+-origin.services.garment-url=${GARMENT_SERVICE_URL:http://localhost:8083}
+\ No newline at end of file
++origin.services.garment-url=${GARMENT_SERVICE_URL:http://localhost:8083}
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
+diff --git a/backend/qr-service/src/test/resources/config/application.properties b/backend/qr-service/src/test/resources/config/application.properties
+new file mode 100644
+index 0000000..111e3d2
+--- /dev/null
++++ b/backend/qr-service/src/test/resources/config/application.properties
+@@ -0,0 +1,8 @@
++# Configuración solo para pruebas: base de datos en memoria, sin depender de MySQL ni Docker.
++spring.datasource.url=jdbc:h2:mem:qr_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
++spring.jpa.hibernate.ddl-auto=create-drop
++spring.jpa.show-sql=false
+diff --git a/backend/report-service/src/main/java/com/origincrow/reportservice/service/impl/ReportServiceImpl.java b/backend/report-service/src/main/java/com/origincrow/reportservice/service/impl/ReportServiceImpl.java
+index 119c9f7..50eb79d 100644
+--- a/backend/report-service/src/main/java/com/origincrow/reportservice/service/impl/ReportServiceImpl.java
++++ b/backend/report-service/src/main/java/com/origincrow/reportservice/service/impl/ReportServiceImpl.java
+@@ -7,8 +7,6 @@ import com.origincrow.reportservice.dto.CustomerPurchaseResponse;
+ import com.origincrow.reportservice.dto.CustomerReportResponse;
+ import com.origincrow.reportservice.dto.GarmentStatusReportResponse;
+ import com.origincrow.reportservice.dto.GarmentUnitReportItem;
+-import com.origincrow.reportservice.dto.InventoryMovementReportItem;
+-import com.origincrow.reportservice.dto.ProductionStepReportItem;
+ import com.origincrow.reportservice.dto.QrTokenReportItem;
+ import com.origincrow.reportservice.dto.ReportSummaryResponse;
+ import com.origincrow.reportservice.dto.SaleReportItem;
+@@ -23,6 +21,8 @@ import java.math.BigDecimal;
+ import java.util.Arrays;
+ import java.util.Comparator;
+ import java.util.List;
++import java.util.Locale;
++import java.util.Set;
+ import java.util.Map;
+ import java.util.Objects;
+ import java.util.stream.Collectors;
+@@ -34,7 +34,7 @@ public class ReportServiceImpl implements ReportService {
+     private static final String ESTADO_PRENDA_APROBADA = "APROBADA";
+     private static final String ESTADO_RECHAZADA = "RECHAZADA";
+     private static final String ESTADO_DISPONIBLE = "DISPONIBLE";
+-    private static final String ESTADO_COMPLETADO = "COMPLETADO";
++    private static final Set<String> ESTADOS_EN_PRODUCCION = Set.of("CREADA", "EN_PRODUCCION");
+     private static final String SIN_CANAL = "SIN_CANAL";
+ 
+     private final RestClient restClient;
+@@ -224,8 +224,7 @@ public class ReportServiceImpl implements ReportService {
+     @Override
+     public ReportSummaryResponse getSummary() {
+         List<SaleReportItem> sales = getSales();
+-        List<InventoryMovementReportItem> inventoryMovements = getInventoryMovements();
+-        List<ProductionStepReportItem> productionSteps = getProductionSteps();
++        List<GarmentUnitReportItem> garmentUnits = getGarmentUnits();
+         List<QrTokenReportItem> qrTokens = getQrTokens();
+ 
+         Long totalVentas = (long) sales.size();
+@@ -238,14 +237,15 @@ public class ReportServiceImpl implements ReportService {
+                 .filter(sale -> ESTADO_PAGO_APROBADO.equalsIgnoreCase(sale.getEstadoPago()))
+                 .count();
+ 
+-        Long prendasDisponibles = inventoryMovements.stream()
+-                .filter(movement -> ESTADO_DISPONIBLE.equalsIgnoreCase(movement.getEstadoInventario()))
++        // Se cuentan prendas según su estado actual (no movimientos históricos),
++        // así una prenda movida dos veces o ya vendida no se cuenta como disponible.
++        Long prendasDisponibles = garmentUnits.stream()
++                .filter(garment -> ESTADO_DISPONIBLE.equalsIgnoreCase(garment.getEstadoComercial()))
+                 .count();
+ 
+-        Long prendasEnProduccion = productionSteps.stream()
+-                .filter(step -> !ESTADO_COMPLETADO.equalsIgnoreCase(step.getEstado()))
+-                .map(ProductionStepReportItem::getGarmentUnitId)
+-                .distinct()
++        Long prendasEnProduccion = garmentUnits.stream()
++                .filter(garment -> garment.getEstadoProduccion() != null)
++                .filter(garment -> ESTADOS_EN_PRODUCCION.contains(garment.getEstadoProduccion().toUpperCase(Locale.ROOT)))
+                 .count();
+ 
+         Long qrEscaneados = qrTokens.stream()
+@@ -334,34 +334,6 @@ public class ReportServiceImpl implements ReportService {
+         }
+     }
+ 
+-    private List<InventoryMovementReportItem> getInventoryMovements() {
+-        try {
+-            InventoryMovementReportItem[] response = restClient.get()
+-                    .uri(inventoryServiceUrl + "/api/inventory-movements")
+-                    .retrieve()
+-                    .body(InventoryMovementReportItem[].class);
+-
+-            return response == null ? List.of() : Arrays.asList(response);
+-
+-        } catch (RestClientException exception) {
+-            return List.of();
+-        }
+-    }
+-
+-    private List<ProductionStepReportItem> getProductionSteps() {
+-        try {
+-            ProductionStepReportItem[] response = restClient.get()
+-                    .uri(productionServiceUrl + "/api/production-steps")
+-                    .retrieve()
+-                    .body(ProductionStepReportItem[].class);
+-
+-            return response == null ? List.of() : Arrays.asList(response);
+-
+-        } catch (RestClientException exception) {
+-            return List.of();
+-        }
+-    }
+-
+     private List<QrTokenReportItem> getQrTokens() {
+         try {
+             QrTokenReportItem[] response = restClient.get()
+diff --git a/backend/report-service/src/main/resources/application.properties b/backend/report-service/src/main/resources/application.properties
+index 7998f46..ef43bb6 100644
+--- a/backend/report-service/src/main/resources/application.properties
++++ b/backend/report-service/src/main/resources/application.properties
+@@ -3,4 +3,7 @@ spring.application.name=report-service
+ reports.allowed-roles=ADMIN,ADMINISTRADOR
+ app.jwt.secret=${APP_JWT_SECRET:originCrowSecretKeyForJwtDevelopment123456789}
+ 
+-server.port=8088
+\ No newline at end of file
++server.port=8088
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
+diff --git a/backend/report-service/src/test/java/com/origincrow/reportservice/service/impl/ReportServiceImplTest.java b/backend/report-service/src/test/java/com/origincrow/reportservice/service/impl/ReportServiceImplTest.java
+index 3bea090..5b8f4b5 100644
+--- a/backend/report-service/src/test/java/com/origincrow/reportservice/service/impl/ReportServiceImplTest.java
++++ b/backend/report-service/src/test/java/com/origincrow/reportservice/service/impl/ReportServiceImplTest.java
+@@ -80,43 +80,12 @@ class ReportServiceImplTest {
+                 ]
+                 """);
+ 
+-        mockInventory("""
+-                [
+-                  {
+-                    "id": 1,
+-                    "garmentUnitId": 10,
+-                    "tipoMovimiento": "TRASLADO",
+-                    "estadoInventario": "DISPONIBLE"
+-                  },
+-                  {
+-                    "id": 2,
+-                    "garmentUnitId": 11,
+-                    "tipoMovimiento": "SALIDA",
+-                    "estadoInventario": "VENDIDA"
+-                  }
+-                ]
+-                """);
+-
+-        mockProduction("""
++        mockGarments("""
+                 [
+-                  {
+-                    "id": 1,
+-                    "garmentUnitId": 10,
+-                    "nombrePaso": "ESTAMPADO",
+-                    "estado": "PENDIENTE"
+-                  },
+-                  {
+-                    "id": 2,
+-                    "garmentUnitId": 10,
+-                    "nombrePaso": "CALIDAD",
+-                    "estado": "EN_PROCESO"
+-                  },
+-                  {
+-                    "id": 3,
+-                    "garmentUnitId": 11,
+-                    "nombrePaso": "EMPAQUE",
+-                    "estado": "COMPLETADO"
+-                  }
++                  { "id": 10, "estadoProduccion": "APROBADA", "estadoComercial": "VENDIDA" },
++                  { "id": 11, "estadoProduccion": "APROBADA", "estadoComercial": "DISPONIBLE" },
++                  { "id": 12, "estadoProduccion": "EN_PRODUCCION", "estadoComercial": "NO_DISPONIBLE" },
++                  { "id": 13, "estadoProduccion": "EN_CALIDAD", "estadoComercial": "NO_DISPONIBLE" }
+                 ]
+                 """);
+ 
+@@ -417,10 +386,7 @@ class ReportServiceImplTest {
+         mockServer.expect(requestTo(SALES_URL + "/api/sales"))
+                 .andRespond(withServerError());
+ 
+-        mockServer.expect(requestTo(INVENTORY_URL + "/api/inventory-movements"))
+-                .andRespond(withServerError());
+-
+-        mockServer.expect(requestTo(PRODUCTION_URL + "/api/production-steps"))
++        mockServer.expect(requestTo(GARMENT_URL + "/api/garment-units"))
+                 .andRespond(withServerError());
+ 
+         mockServer.expect(requestTo(QR_URL + "/api/qr-tokens"))
+@@ -444,16 +410,6 @@ class ReportServiceImplTest {
+                 .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+     }
+ 
+-    private void mockInventory(String json) {
+-        mockServer.expect(requestTo(INVENTORY_URL + "/api/inventory-movements"))
+-                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+-    }
+-
+-    private void mockProduction(String json) {
+-        mockServer.expect(requestTo(PRODUCTION_URL + "/api/production-steps"))
+-                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+-    }
+-
+     private void mockQr(String json) {
+         mockServer.expect(requestTo(QR_URL + "/api/qr-tokens"))
+                 .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+diff --git a/backend/sales-service/pom.xml b/backend/sales-service/pom.xml
+index 197018a..5b8019b 100644
+--- a/backend/sales-service/pom.xml
++++ b/backend/sales-service/pom.xml
+@@ -53,6 +53,11 @@
+ 			<artifactId>lombok</artifactId>
+ 			<optional>true</optional>
+ 		</dependency>
++		<dependency>
++			<groupId>com.h2database</groupId>
++			<artifactId>h2</artifactId>
++			<scope>test</scope>
++		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-test</artifactId>
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/client/GarmentClient.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/client/GarmentClient.java
+new file mode 100644
+index 0000000..93cb1ee
+--- /dev/null
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/client/GarmentClient.java
+@@ -0,0 +1,73 @@
++package com.origincrow.salesservice.client;
++
++import com.origincrow.salesservice.exception.BusinessException;
++import com.origincrow.salesservice.exception.ResourceNotFoundException;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.stereotype.Component;
++import org.springframework.web.client.RestClient;
++import org.springframework.web.client.RestClientException;
++import org.springframework.web.client.RestClientResponseException;
++
++import java.util.Map;
++
++/**
++ * Marca y libera la venta de una prenda en garment-service (rutas internas).
++ * garment-service hace la marca de forma atómica: si dos ventas de la misma prenda
++ * llegan a la vez, solo una tiene éxito.
++ */
++@Component
++public class GarmentClient {
++
++    private static final String SERVICIO_NO_DISPONIBLE = "No se pudo comunicar con el servicio de prendas";
++
++    private final RestClient restClient;
++
++    public GarmentClient(@Value("${origin.services.garment-url:http://localhost:8083}") String garmentServiceUrl) {
++        this.restClient = RestClient.create(garmentServiceUrl);
++    }
++
++    public GarmentStatusResponse markAsSold(Long garmentUnitId, String canalVenta) {
++        return post("/api/garment-units/{id}/sell", garmentUnitId, canalVenta);
++    }
++
++    public GarmentStatusResponse releaseSale(Long garmentUnitId, String canalVenta) {
++        return post("/api/garment-units/{id}/release-sale", garmentUnitId, canalVenta);
++    }
++
++    private GarmentStatusResponse post(String uri, Long garmentUnitId, String canalVenta) {
++        try {
++            return restClient.post()
++                    .uri(uri, garmentUnitId)
++                    .contentType(MediaType.APPLICATION_JSON)
++                    .body(Map.of("canalVenta", canalVenta))
++                    .retrieve()
++                    .body(GarmentStatusResponse.class);
++        } catch (RestClientResponseException exception) {
++            throw translate(exception);
++        } catch (RestClientException exception) {
++            throw new BusinessException(SERVICIO_NO_DISPONIBLE);
++        }
++    }
++
++    private RuntimeException translate(RestClientResponseException exception) {
++        if (exception.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
++            return new ResourceNotFoundException("Prenda no encontrada");
++        }
++
++        String mensaje = null;
++
++        try {
++            RemoteError remoteError = exception.getResponseBodyAs(RemoteError.class);
++            mensaje = remoteError == null ? null : remoteError.mensaje();
++        } catch (RuntimeException ignored) {
++            // El cuerpo no tenía el formato esperado: se usa el mensaje genérico.
++        }
++
++        return new BusinessException(mensaje == null || mensaje.isBlank() ? SERVICIO_NO_DISPONIBLE : mensaje);
++    }
++
++    record RemoteError(String mensaje) {
++    }
++}
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/client/GarmentStatusResponse.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/client/GarmentStatusResponse.java
+new file mode 100644
+index 0000000..edce05d
+--- /dev/null
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/client/GarmentStatusResponse.java
+@@ -0,0 +1,10 @@
++package com.origincrow.salesservice.client;
++
++/** Estado actual de una prenda según garment-service. */
++public record GarmentStatusResponse(
++        Long id,
++        String estadoProduccion,
++        String estadoComercial,
++        String ubicacionActual
++) {
++}
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/controller/SaleController.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/controller/SaleController.java
+index b0ec6cb..e4e187c 100644
+--- a/backend/sales-service/src/main/java/com/origincrow/salesservice/controller/SaleController.java
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/controller/SaleController.java
+@@ -19,8 +19,11 @@ public class SaleController {
+ 
+     @PostMapping
+     public ResponseEntity<SaleResponse> createSale(
+-            @Valid @RequestBody SaleRequest request
++            @Valid @RequestBody SaleRequest request,
++            @RequestHeader(value = "X-User-Id", required = false) Long vendedorId
+     ) {
++        request.setVendedorId(vendedorId);
++
+         SaleResponse response = saleService.createSale(request);
+         return ResponseEntity.ok(response);
+     }
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleRequest.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleRequest.java
+index da322ee..5c517f4 100644
+--- a/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleRequest.java
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleRequest.java
+@@ -33,4 +33,10 @@ public class SaleRequest {
+     private BigDecimal total;
+ 
+     private String observacion;
++
++    /**
++     * Lo llena el controlador con el usuario autenticado (X-User-Id del API Gateway).
++     * Cualquier valor que envíe el cliente se reemplaza.
++     */
++    private Long vendedorId;
+ }
+\ No newline at end of file
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleResponse.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleResponse.java
+index e0458a2..c239114 100644
+--- a/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleResponse.java
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/dto/SaleResponse.java
+@@ -31,4 +31,6 @@ public class SaleResponse {
+     private LocalDateTime fechaVenta;
+ 
+     private String observacion;
++
++    private Long vendedorId;
+ }
+\ No newline at end of file
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/entity/Sale.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/entity/Sale.java
+index e791706..2c42ed2 100644
+--- a/backend/sales-service/src/main/java/com/origincrow/salesservice/entity/Sale.java
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/entity/Sale.java
+@@ -43,4 +43,8 @@ public class Sale {
+     private LocalDateTime fechaVenta;
+ 
+     private String observacion;
++
++    /** Empleado que registró la venta (lo envía el API Gateway). */
++    @Column(name = "vendedor_id")
++    private Long vendedorId;
+ }
+\ No newline at end of file
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/exception/GlobalExceptionHandler.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/exception/GlobalExceptionHandler.java
+index f77d67a..b093543 100644
+--- a/backend/sales-service/src/main/java/com/origincrow/salesservice/exception/GlobalExceptionHandler.java
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/exception/GlobalExceptionHandler.java
+@@ -1,5 +1,7 @@
+ package com.origincrow.salesservice.exception;
+ 
++import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
++import org.springframework.http.converter.HttpMessageNotReadableException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+@@ -52,6 +54,30 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+     }
+ 
++    @ExceptionHandler(HttpMessageNotReadableException.class)
++    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El cuerpo de la petición no es un JSON válido o tiene un formato incorrecto",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
++    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
++    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
++
++        ErrorResponse error = new ErrorResponse(
++                "El parámetro '" + ex.getName() + "' tiene un valor no válido",
++                HttpStatus.BAD_REQUEST.value(),
++                LocalDateTime.now()
++        );
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
++    }
++
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+ 
+diff --git a/backend/sales-service/src/main/java/com/origincrow/salesservice/service/impl/SaleServiceImpl.java b/backend/sales-service/src/main/java/com/origincrow/salesservice/service/impl/SaleServiceImpl.java
+index e6b1660..9fda293 100644
+--- a/backend/sales-service/src/main/java/com/origincrow/salesservice/service/impl/SaleServiceImpl.java
++++ b/backend/sales-service/src/main/java/com/origincrow/salesservice/service/impl/SaleServiceImpl.java
+@@ -1,40 +1,88 @@
+ package com.origincrow.salesservice.service.impl;
+ 
++import com.origincrow.salesservice.client.GarmentClient;
+ import com.origincrow.salesservice.dto.SaleRequest;
+ import com.origincrow.salesservice.dto.SaleResponse;
+ import com.origincrow.salesservice.entity.Sale;
++import com.origincrow.salesservice.exception.BusinessException;
+ import com.origincrow.salesservice.exception.ResourceNotFoundException;
+ import com.origincrow.salesservice.repository.SaleRepository;
+ import com.origincrow.salesservice.service.interfaces.SaleService;
+ import lombok.RequiredArgsConstructor;
++import lombok.extern.slf4j.Slf4j;
+ import org.springframework.stereotype.Service;
+ 
+ import java.time.LocalDateTime;
+ import java.util.List;
++import java.util.Locale;
++import java.util.Set;
+ 
++@Slf4j
+ @Service
+ @RequiredArgsConstructor
+ public class SaleServiceImpl implements SaleService {
+ 
++    private static final String PAGO_APROBADO = "APROBADO";
++    private static final Set<String> CANALES = Set.of("TIENDA_FISICA", "ONLINE");
++
+     private final SaleRepository saleRepository;
++    private final GarmentClient garmentClient;
+ 
+     @Override
+     public SaleResponse createSale(SaleRequest request) {
+ 
++        String canal = normalize(request.getCanalVenta());
++        String estadoPago = normalize(request.getEstadoPago());
++
++        if (!CANALES.contains(canal)) {
++            throw new BusinessException("Canal de venta no válido: " + canal + ". Use TIENDA_FISICA u ONLINE");
++        }
++
++        if (!PAGO_APROBADO.equals(estadoPago)) {
++            throw new BusinessException("Solo se registran ventas con el pago APROBADO");
++        }
++
++        if (request.getTotal() == null || request.getTotal().signum() <= 0) {
++            throw new BusinessException("El total de la venta debe ser mayor a cero");
++        }
++
++        // Marca atómica en garment-service: si la prenda no está disponible o ya se vendió,
++        // aquí se detiene con el motivo y no se registra la venta.
++        garmentClient.markAsSold(request.getGarmentUnitId(), canal);
++
+         Sale sale = new Sale();
+ 
+         sale.setGarmentUnitId(request.getGarmentUnitId());
+         sale.setCustomerId(request.getCustomerId());
+-        sale.setCanalVenta(request.getCanalVenta());
+-        sale.setMetodoPago(request.getMetodoPago());
+-        sale.setEstadoPago(request.getEstadoPago());
++        sale.setCanalVenta(canal);
++        sale.setMetodoPago(normalize(request.getMetodoPago()));
++        sale.setEstadoPago(estadoPago);
+         sale.setTotal(request.getTotal());
+         sale.setFechaVenta(LocalDateTime.now());
+         sale.setObservacion(request.getObservacion());
++        sale.setVendedorId(request.getVendedorId());
++
++        try {
++            Sale savedSale = saleRepository.save(sale);
++            return mapToResponse(savedSale);
++        } catch (RuntimeException exception) {
++            // La prenda quedó marcada como vendida pero la venta no se guardó: se libera.
++            releaseGarment(request.getGarmentUnitId(), canal);
++            throw exception;
++        }
++    }
+ 
+-        Sale savedSale = saleRepository.save(sale);
++    private void releaseGarment(Long garmentUnitId, String canal) {
++        try {
++            garmentClient.releaseSale(garmentUnitId, canal);
++        } catch (RuntimeException releaseException) {
++            log.error("No se pudo liberar la prenda {} después de un error al guardar la venta",
++                    garmentUnitId, releaseException);
++        }
++    }
+ 
+-        return mapToResponse(savedSale);
++    private static String normalize(String value) {
++        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+     }
+ 
+     @Override
+@@ -102,7 +150,8 @@ public class SaleServiceImpl implements SaleService {
+                 sale.getEstadoPago(),
+                 sale.getTotal(),
+                 sale.getFechaVenta(),
+-                sale.getObservacion()
++                sale.getObservacion(),
++                sale.getVendedorId()
+         );
+     }
+ }
+\ No newline at end of file
+diff --git a/backend/sales-service/src/main/resources/application.properties b/backend/sales-service/src/main/resources/application.properties
+index 44a1bfa..178a61b 100644
+--- a/backend/sales-service/src/main/resources/application.properties
++++ b/backend/sales-service/src/main/resources/application.properties
+@@ -9,4 +9,10 @@ spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:origin123}
+ spring.jpa.hibernate.ddl-auto=update
+ spring.jpa.show-sql=true
+ spring.jpa.properties.hibernate.format_sql=true
+-spring.jpa.open-in-view=false
+\ No newline at end of file
++spring.jpa.open-in-view=false
++# Respuestas siempre en UTF-8 (tildes y eñes)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
++
++# URL interna de garment-service (red de Docker)
++origin.services.garment-url=${GARMENT_SERVICE_URL:http://localhost:8083}
+diff --git a/backend/sales-service/src/test/java/com/origincrow/salesservice/client/GarmentClientTest.java b/backend/sales-service/src/test/java/com/origincrow/salesservice/client/GarmentClientTest.java
+new file mode 100644
+index 0000000..e98e8fb
+--- /dev/null
++++ b/backend/sales-service/src/test/java/com/origincrow/salesservice/client/GarmentClientTest.java
+@@ -0,0 +1,99 @@
++package com.origincrow.salesservice.client;
++
++import com.origincrow.salesservice.exception.BusinessException;
++import com.origincrow.salesservice.exception.ResourceNotFoundException;
++import com.sun.net.httpserver.HttpServer;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.io.IOException;
++import java.io.OutputStream;
++import java.net.InetSocketAddress;
++import java.nio.charset.StandardCharsets;
++import java.util.concurrent.atomic.AtomicReference;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++class GarmentClientTest {
++
++    private HttpServer server;
++    private GarmentClient client;
++    private final AtomicReference<String> lastPatchBody = new AtomicReference<>();
++
++    @BeforeEach
++    void setUp() throws IOException {
++        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
++
++        server.createContext("/api/garment-units/1", exchange -> respond(exchange, 200,
++                "{\"id\":1,\"estadoProduccion\":\"EN_CALIDAD\",\"estadoComercial\":\"NO_DISPONIBLE\",\"ubicacionActual\":\"PRODUCCION\"}"));
++
++        server.createContext("/api/garment-units/1/sell", exchange -> {
++            lastPatchBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
++            respond(exchange, 200,
++                    "{\"id\":1,\"estadoProduccion\":\"APROBADA\",\"estadoComercial\":\"NO_DISPONIBLE\",\"ubicacionActual\":\"PRODUCCION\"}");
++        });
++
++        server.createContext("/api/garment-units/2/sell", exchange -> respond(exchange, 400,
++                "{\"mensaje\":\"La prenda ya fue vendida\",\"estado\":400}"));
++
++        server.createContext("/api/garment-units/1/release-sale", exchange -> respond(exchange, 200,
++                "{\"id\":1,\"estadoProduccion\":\"APROBADA\",\"estadoComercial\":\"DISPONIBLE\",\"ubicacionActual\":\"TIENDA_FISICA\"}"));
++
++        server.createContext("/api/garment-units/404/sell", exchange -> respond(exchange, 404,
++                "{\"mensaje\":\"Prenda no encontrada\",\"estado\":404}"));
++
++        server.start();
++        client = new GarmentClient("http://127.0.0.1:" + server.getAddress().getPort());
++    }
++
++    @AfterEach
++    void tearDown() {
++        server.stop(0);
++    }
++
++    private static void respond(com.sun.net.httpserver.HttpExchange exchange, int status, String body) throws IOException {
++        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
++        exchange.getResponseHeaders().add("Content-Type", "application/json");
++        exchange.sendResponseHeaders(status, bytes.length);
++        try (OutputStream output = exchange.getResponseBody()) {
++            output.write(bytes);
++        }
++    }
++
++    @Test
++    @DisplayName("Libera una venta")
++    void releasesSale() {
++        assertThat(client.releaseSale(1L, "TIENDA_FISICA").estadoComercial()).isEqualTo("DISPONIBLE");
++    }
++
++    @Test
++    @DisplayName("Marca la prenda como vendida enviando el canal")
++    void updatesStatus() {
++        assertThat(client.markAsSold(1L, "TIENDA_FISICA").estadoProduccion()).isEqualTo("APROBADA");
++        assertThat(lastPatchBody.get()).contains("\"canalVenta\":\"TIENDA_FISICA\"");
++    }
++
++    @Test
++    @DisplayName("Traduce los errores de garment-service con su mismo mensaje")
++    void translatesErrors() {
++        assertThatThrownBy(() -> client.markAsSold(2L, "TIENDA_FISICA"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessage("La prenda ya fue vendida");
++
++        assertThatThrownBy(() -> client.markAsSold(404L, "TIENDA_FISICA"))
++                .isInstanceOf(ResourceNotFoundException.class);
++    }
++
++    @Test
++    @DisplayName("Si el servicio no responde, lanza un error de negocio claro")
++    void failsWhenServiceIsDown() {
++        GarmentClient offline = new GarmentClient("http://127.0.0.1:1");
++
++        assertThatThrownBy(() -> offline.markAsSold(1L, "TIENDA_FISICA"))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("No se pudo comunicar");
++    }
++}
+diff --git a/backend/sales-service/src/test/java/com/origincrow/salesservice/service/impl/SaleServiceImplTest.java b/backend/sales-service/src/test/java/com/origincrow/salesservice/service/impl/SaleServiceImplTest.java
+index 56d492d..3bc345f 100644
+--- a/backend/sales-service/src/test/java/com/origincrow/salesservice/service/impl/SaleServiceImplTest.java
++++ b/backend/sales-service/src/test/java/com/origincrow/salesservice/service/impl/SaleServiceImplTest.java
+@@ -1,8 +1,10 @@
+ package com.origincrow.salesservice.service.impl;
+ 
++import com.origincrow.salesservice.client.GarmentClient;
+ import com.origincrow.salesservice.dto.SaleRequest;
+ import com.origincrow.salesservice.dto.SaleResponse;
+ import com.origincrow.salesservice.entity.Sale;
++import com.origincrow.salesservice.exception.BusinessException;
+ import com.origincrow.salesservice.exception.ResourceNotFoundException;
+ import com.origincrow.salesservice.repository.SaleRepository;
+ import org.junit.jupiter.api.DisplayName;
+@@ -20,6 +22,9 @@ import java.util.Optional;
+ import static org.assertj.core.api.Assertions.assertThat;
+ import static org.assertj.core.api.Assertions.assertThatThrownBy;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyLong;
++import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+ 
+@@ -29,6 +34,9 @@ class SaleServiceImplTest {
+     @Mock
+     private SaleRepository saleRepository;
+ 
++    @Mock
++    private GarmentClient garmentClient;
++
+     @InjectMocks
+     private SaleServiceImpl saleService;
+ 
+@@ -53,6 +61,7 @@ class SaleServiceImplTest {
+         assertThat(response.getObservacion()).isEqualTo("Venta realizada en tienda física");
+ 
+         verify(saleRepository).save(any(Sale.class));
++        verify(garmentClient).markAsSold(1L, "TIENDA_FISICA");
+     }
+ 
+     @Test
+@@ -150,6 +159,72 @@ class SaleServiceImplTest {
+         verify(saleRepository).findByEstadoPago("APROBADO");
+     }
+ 
++    @Test
++    @DisplayName("Guarda el vendedor y normaliza canal y método de pago")
++    void createSaleStoresSellerAndNormalizes() {
++        SaleRequest request = buildRequest();
++        request.setCanalVenta(" tienda_fisica ");
++        request.setMetodoPago("efectivo");
++        request.setVendedorId(9L);
++        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
++
++        SaleResponse response = saleService.createSale(request);
++
++        assertThat(response.getVendedorId()).isEqualTo(9L);
++        assertThat(response.getCanalVenta()).isEqualTo("TIENDA_FISICA");
++        assertThat(response.getMetodoPago()).isEqualTo("EFECTIVO");
++    }
++
++    @Test
++    @DisplayName("Rechaza pago no aprobado, canal desconocido y total en cero sin tocar la prenda")
++    void createSaleValidatesRequest() {
++        SaleRequest pending = buildRequest();
++        pending.setEstadoPago("PENDIENTE");
++        assertThatThrownBy(() -> saleService.createSale(pending))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("APROBADO");
++
++        SaleRequest badChannel = buildRequest();
++        badChannel.setCanalVenta("TRUEQUE");
++        assertThatThrownBy(() -> saleService.createSale(badChannel))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("Canal de venta no válido");
++
++        SaleRequest zero = buildRequest();
++        zero.setTotal(BigDecimal.ZERO);
++        assertThatThrownBy(() -> saleService.createSale(zero))
++                .isInstanceOf(BusinessException.class)
++                .hasMessageContaining("mayor a cero");
++
++        verify(garmentClient, never()).markAsSold(anyLong(), anyString());
++    }
++
++    @Test
++    @DisplayName("Si la prenda no se puede vender, no registra la venta")
++    void createSaleStopsWhenGarmentNotSellable() {
++        SaleRequest request = buildRequest();
++        when(garmentClient.markAsSold(1L, "TIENDA_FISICA"))
++                .thenThrow(new BusinessException("La prenda ya fue vendida"));
++
++        assertThatThrownBy(() -> saleService.createSale(request))
++                .isInstanceOf(BusinessException.class)
++                .hasMessage("La prenda ya fue vendida");
++
++        verify(saleRepository, never()).save(any(Sale.class));
++    }
++
++    @Test
++    @DisplayName("Si falla al guardar la venta, libera la prenda")
++    void createSaleReleasesGarmentWhenSaveFails() {
++        SaleRequest request = buildRequest();
++        when(saleRepository.save(any(Sale.class))).thenThrow(new IllegalStateException("BD caída"));
++
++        assertThatThrownBy(() -> saleService.createSale(request))
++                .isInstanceOf(IllegalStateException.class);
++
++        verify(garmentClient).releaseSale(1L, "TIENDA_FISICA");
++    }
++
+     private SaleRequest buildRequest() {
+         SaleRequest request = new SaleRequest();
+         request.setGarmentUnitId(1L);
+diff --git a/backend/sales-service/src/test/resources/config/application.properties b/backend/sales-service/src/test/resources/config/application.properties
+new file mode 100644
+index 0000000..c67e5d0
+--- /dev/null
++++ b/backend/sales-service/src/test/resources/config/application.properties
+@@ -0,0 +1,8 @@
++# Configuración solo para pruebas: base de datos en memoria, sin depender de MySQL ni Docker.
++spring.datasource.url=jdbc:h2:mem:sales_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
++spring.jpa.hibernate.ddl-auto=create-drop
++spring.jpa.show-sql=false
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 83456a8..25e8e4b 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -100,9 +100,12 @@ services:
+       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
++      GARMENT_SERVICE_URL: http://garment-service:8083
+     depends_on:
+       mysql:
+         condition: service_healthy
++      garment-service:
++        condition: service_started
+ 
+   sales-service:
+     build:
+@@ -112,9 +115,12 @@ services:
+       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_sales_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
++      GARMENT_SERVICE_URL: http://garment-service:8083
+     depends_on:
+       mysql:
+         condition: service_healthy
++      garment-service:
++        condition: service_started
+ 
+   report-service:
+     build:
+diff --git a/frontend/cypress/e2e/business-rules-flow.cy.js b/frontend/cypress/e2e/business-rules-flow.cy.js
+new file mode 100644
+index 0000000..e5ae66b
+--- /dev/null
++++ b/frontend/cypress/e2e/business-rules-flow.cy.js
+@@ -0,0 +1,217 @@
++describe("Parte 2 - Reglas de negocio entre servicios (HU14, HU15, HU16, HU17)", () => {
++  const apiUrl = Cypress.env("apiUrl");
++  const timestamp = Date.now();
++
++  let collectionId;
++  let designId;
++  let productId;
++  let garmentUnitId;
++
++  const expectError = (request, status, mensaje) =>
++    cy.request({ ...request, failOnStatusCode: false }).then((response) => {
++      expect(response.status).to.eq(status);
++      if (mensaje) {
++        expect(response.body.mensaje).to.contain(mensaje);
++      }
++    });
++
++  before(() => {
++    cy.request("POST", `${apiUrl}/api/collections`, {
++      nombre: `Colección Reglas ${timestamp}`,
++      descripcion: "Colección para pruebas de reglas",
++      fechaLanzamiento: "2027-01-01T00:00:00",
++      limiteUnidades: 50
++    }).then((response) => {
++      collectionId = response.body.id;
++
++      return cy.request("POST", `${apiUrl}/api/designs`, {
++        nombre: `Diseño Reglas ${timestamp}`,
++        descripcion: "Diseño de prueba",
++        imagenUrl: "https://storage.origincrow.com/designs/reglas.png",
++        colorPrincipal: "Vinotinto",
++        collectionId
++      });
++    }).then((response) => {
++      designId = response.body.id;
++
++      return cy.request("POST", `${apiUrl}/api/products`, {
++        nombre: `Camiseta Reglas ${timestamp}`,
++        descripcion: "Producto de prueba",
++        categoria: "Camiseta",
++        precio: 120000,
++        limiteUnidades: 50,
++        collectionId,
++        designId
++      });
++    }).then((response) => {
++      productId = response.body.id;
++
++      return cy.request("POST", `${apiUrl}/api/garment-units`, {
++        productId,
++        collectionId,
++        designId,
++        numeroEdicion: 1,
++        talla: "L",
++        color: "Negro",
++        ubicacionActual: "PRODUCCION"
++      });
++    }).then((response) => {
++      garmentUnitId = response.body.id;
++    });
++  });
++
++  it("No se puede vender ni poner disponible una prenda sin aprobar", () => {
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/sales`,
++      body: {
++        garmentUnitId,
++        canalVenta: "TIENDA_FISICA",
++        metodoPago: "EFECTIVO",
++        estadoPago: "APROBADO",
++        total: 120000
++      }
++    }, 400, "no está disponible");
++
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/inventory-movements`,
++      body: {
++        garmentUnitId,
++        tipoMovimiento: "TRASLADO",
++        ubicacionDestino: "TIENDA_FISICA",
++        estadoInventario: "DISPONIBLE"
++      }
++    }, 400, "control de calidad");
++  });
++
++  it("No se puede finalizar producción sin pasos ni con pasos obligatorios pendientes", () => {
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/production-steps/garment-unit/${garmentUnitId}/finish`
++    }, 400, "no tiene pasos");
++
++    cy.request("POST", `${apiUrl}/api/production-steps`, {
++      garmentUnitId,
++      nombrePaso: "ESTAMPADO"
++    });
++
++    cy.request("POST", `${apiUrl}/api/production-steps`, {
++      garmentUnitId,
++      nombrePaso: "EMPAQUE_REGALO",
++      obligatorio: false
++    });
++
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/production-steps/garment-unit/${garmentUnitId}/finish`
++    }, 400, "ESTAMPADO");
++  });
++
++  it("Calidad solo revisa prendas que terminaron producción", () => {
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/quality-reviews`,
++      body: {
++        garmentUnitId,
++        tallaCorrecta: true,
++        colorCorrecto: true,
++        disenoCorrecto: true,
++        estampadoCorrecto: true,
++        acabadoCorrecto: true,
++        qrFunciona: true
++      }
++    }, 400, "Finalice primero");
++  });
++
++  it("Rechazar exige observación y la prenda puede corregirse y aprobarse", () => {
++    cy.request(`${apiUrl}/api/production-steps/garment-unit/${garmentUnitId}`).then((response) => {
++      const estampado = response.body.find((step) => step.nombrePaso === "ESTAMPADO");
++      return cy.request("PATCH", `${apiUrl}/api/production-steps/${estampado.id}/complete`, {});
++    });
++
++    cy.request("POST", `${apiUrl}/api/production-steps/garment-unit/${garmentUnitId}/finish`)
++      .its("body.estadoProduccion")
++      .should("eq", "EN_CALIDAD");
++
++    const rechazo = {
++      garmentUnitId,
++      tallaCorrecta: true,
++      colorCorrecto: true,
++      disenoCorrecto: true,
++      estampadoCorrecto: false,
++      acabadoCorrecto: true,
++      qrFunciona: true
++    };
++
++    expectError({ method: "POST", url: `${apiUrl}/api/quality-reviews`, body: rechazo }, 400, "observación");
++
++    cy.request("POST", `${apiUrl}/api/quality-reviews`, { ...rechazo, observacion: "Estampado corrido" })
++      .its("body.resultado")
++      .should("eq", "RECHAZADA");
++
++    // Corrección: vuelve a producción y a calidad
++    cy.request("POST", `${apiUrl}/api/production-steps/garment-unit/${garmentUnitId}/finish`)
++      .its("body.estadoProduccion")
++      .should("eq", "EN_CALIDAD");
++
++    cy.request("POST", `${apiUrl}/api/quality-reviews`, { ...rechazo, estampadoCorrecto: true })
++      .its("body.resultado")
++      .should("eq", "APROBADA");
++
++    cy.request(`${apiUrl}/api/quality-reviews/garment-unit/${garmentUnitId}`)
++      .its("body")
++      .should("have.length", 2);
++  });
++
++  it("El movimiento valida el origen real y la venta exige la prenda en tienda", () => {
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/inventory-movements`,
++      body: {
++        garmentUnitId,
++        tipoMovimiento: "TRASLADO",
++        ubicacionOrigen: "TIENDA_FISICA",
++        ubicacionDestino: "BODEGA",
++        estadoInventario: "DISPONIBLE"
++      }
++    }, 400, "La prenda está en PRODUCCION");
++
++    cy.request("POST", `${apiUrl}/api/inventory-movements`, {
++      garmentUnitId,
++      tipoMovimiento: "ENTRADA",
++      ubicacionDestino: "BODEGA",
++      estadoInventario: "DISPONIBLE"
++    }).its("body.ubicacionOrigen").should("eq", "PRODUCCION");
++
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/sales`,
++      body: {
++        garmentUnitId,
++        canalVenta: "TIENDA_FISICA",
++        metodoPago: "EFECTIVO",
++        estadoPago: "APROBADO",
++        total: 120000
++      }
++    }, 400, "debe estar en TIENDA_FISICA");
++  });
++
++  it("Las rutas internas de venta de prendas no se exponen por el gateway", () => {
++    expectError({
++      method: "POST",
++      url: `${apiUrl}/api/garment-units/${garmentUnitId}/sell`,
++      body: { canalVenta: "TIENDA_FISICA" }
++    }, 403);
++  });
++
++  it("Un JSON mal formado responde 400, no 500", () => {
++    cy.request({
++      method: "POST",
++      url: `${apiUrl}/api/collections`,
++      headers: { "Content-Type": "application/json" },
++      body: "{nombre:",
++      failOnStatusCode: false
++    }).its("status").should("eq", 400);
++  });
++});
+diff --git a/frontend/cypress/e2e/origin-crow-main-flow.cy.js b/frontend/cypress/e2e/origin-crow-main-flow.cy.js
+index 716acd3..a246756 100644
+--- a/frontend/cypress/e2e/origin-crow-main-flow.cy.js
++++ b/frontend/cypress/e2e/origin-crow-main-flow.cy.js
+@@ -170,6 +170,38 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
+       });
+     });
+ 
++    // HU14: con el checklist completo, la prenda pasa a control de calidad
++    cy.then(() => {
++      cy.request({
++        method: "POST",
++        url: `${apiUrl}/api/production-steps/garment-unit/${garmentUnitId}/finish`
++      }).then((response) => {
++        expect(response.status).to.eq(200);
++        expect(response.body.estadoProduccion).to.eq("EN_CALIDAD");
++      });
++    });
++
++    // HU15: control de calidad aprueba la prenda
++    cy.then(() => {
++      cy.request({
++        method: "POST",
++        url: `${apiUrl}/api/quality-reviews`,
++        body: {
++          garmentUnitId: garmentUnitId,
++          tallaCorrecta: true,
++          colorCorrecto: true,
++          disenoCorrecto: true,
++          estampadoCorrecto: true,
++          acabadoCorrecto: true,
++          qrFunciona: true
++        }
++      }).then((response) => {
++        expect(response.status).to.eq(201);
++        expect(response.body.resultado).to.eq("APROBADA");
++      });
++    });
++
++    // HU16: el movimiento de inventario lleva la prenda a la tienda y la deja disponible
+     cy.then(() => {
+       cy.request({
+         method: "POST",
+@@ -180,35 +212,28 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
+           ubicacionOrigen: "BODEGA",
+           ubicacionDestino: "TIENDA_FISICA",
+           estadoInventario: "DISPONIBLE",
+-          responsableId: 1,
+           observacion: "Movimiento creado desde prueba end-to-end"
+         }
+       }).then((response) => {
+         expect(response.status).to.eq(200);
+         expect(response.body.garmentUnitId).to.eq(garmentUnitId);
+-        expect(response.body.tipoMovimiento).to.eq("TRASLADO");
+-        expect(response.body.estadoInventario).to.eq("DISPONIBLE");
+         expect(response.body.ubicacionDestino).to.eq("TIENDA_FISICA");
++        expect(response.body.responsableId).to.exist;
+       });
+     });
+ 
+     cy.then(() => {
+       cy.request({
+-        method: "PATCH",
+-        url: `${apiUrl}/api/garment-units/${garmentUnitId}/status`,
+-        body: {
+-          estadoProduccion: "APROBADA",
+-          estadoComercial: "DISPONIBLE",
+-          ubicacionActual: "TIENDA_FISICA"
+-        }
++        method: "GET",
++        url: `${apiUrl}/api/garment-units/${garmentUnitId}`
+       }).then((response) => {
+-        expect(response.status).to.eq(200);
+         expect(response.body.estadoProduccion).to.eq("APROBADA");
+         expect(response.body.estadoComercial).to.eq("DISPONIBLE");
+         expect(response.body.ubicacionActual).to.eq("TIENDA_FISICA");
+       });
+     });
+ 
++    // HU17: venta física
+     cy.then(() => {
+       cy.request({
+         method: "POST",
+@@ -227,6 +252,36 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
+         expect(response.body.garmentUnitId).to.eq(garmentUnitId);
+         expect(response.body.estadoPago).to.eq("APROBADO");
+         expect(response.body.total).to.eq(120000);
++        expect(response.body.vendedorId).to.exist;
++      });
++    });
++
++    // La misma prenda no se puede vender dos veces
++    cy.then(() => {
++      cy.request({
++        method: "POST",
++        url: `${apiUrl}/api/sales`,
++        failOnStatusCode: false,
++        body: {
++          garmentUnitId: garmentUnitId,
++          canalVenta: "TIENDA_FISICA",
++          metodoPago: "EFECTIVO",
++          estadoPago: "APROBADO",
++          total: 120000
++        }
++      }).then((response) => {
++        expect(response.status).to.eq(400);
++        expect(response.body.mensaje).to.contain("ya fue vendida");
++      });
++    });
++
++    cy.then(() => {
++      cy.request({
++        method: "GET",
++        url: `${apiUrl}/api/garment-units/${garmentUnitId}`
++      }).then((response) => {
++        expect(response.body.estadoComercial).to.eq("VENDIDA");
++        expect(response.body.ubicacionActual).to.eq("CLIENTE");
+       });
+     });
+ 
+@@ -258,7 +313,7 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
+         expect(response.body.totalVentas).to.be.greaterThan(0);
+         expect(response.body.valorTotalVentas).to.be.greaterThan(0);
+         expect(response.body.prendasVendidas).to.be.greaterThan(0);
+-        expect(response.body.prendasDisponibles).to.be.greaterThan(0);
++        expect(response.body.prendasDisponibles).to.be.a("number");
+         expect(response.body.qrEscaneados).to.be.greaterThan(0);
+         expect(response.body.mensaje).to.contain("Resumen administrativo");
+       });
+diff --git a/frontend/cypress/support/commands.js b/frontend/cypress/support/commands.js
+index 975d0d4..8d79ebd 100644
+--- a/frontend/cypress/support/commands.js
++++ b/frontend/cypress/support/commands.js
+@@ -6,6 +6,8 @@
+  *  - support/e2e.js inicia sesión como administrador antes de cada archivo de pruebas.
+  *  - cy.request agrega ese token automáticamente a las llamadas al API.
+  *
++ * Funciona con todas las formas: cy.request(url), cy.request(method, url, body) y cy.request({ ... }).
++ *
+  * Opciones extra de cy.request:
+  *  - anonymous: true  -> envía la petición SIN token (para probar 401 o rutas públicas).
+  *  - Si la prueba manda su propio header Authorization, se respeta el suyo.
+@@ -31,12 +33,23 @@ Cypress.Commands.add("loginAsAdmin", () => {
+     });
+ });
+ 
+-Cypress.Commands.overwrite("request", (originalFn, ...args) => {
+-  if (args.length !== 1 || typeof args[0] !== "object") {
+-    return originalFn(...args);
++const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
++
++/** Convierte cualquier forma de cy.request (url | method,url | method,url,body | url,body) en un objeto. */
++const toOptions = (args) => {
++  if (args.length === 1 && typeof args[0] === "object") {
++    return { ...args[0] };
+   }
+ 
+-  const { anonymous, ...options } = args[0];
++  if (METHODS.includes(String(args[0]).toUpperCase()) && args.length >= 2) {
++    return { method: args[0], url: args[1], ...(args.length > 2 ? { body: args[2] } : {}) };
++  }
++
++  return { url: args[0], ...(args.length > 1 ? { body: args[1] } : {}) };
++};
++
++Cypress.Commands.overwrite("request", (originalFn, ...args) => {
++  const { anonymous, ...options } = toOptions(args);
+   const apiUrl = Cypress.env("apiUrl");
+   const token = Cypress.env("adminToken");
+   const headers = { ...(options.headers || {}) };
