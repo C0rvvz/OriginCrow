@@ -7,13 +7,17 @@ import com.origincrow.garmentservice.entity.GarmentUnit;
 import com.origincrow.garmentservice.exception.BusinessException;
 import com.origincrow.garmentservice.exception.ResourceNotFoundException;
 import com.origincrow.garmentservice.repository.GarmentUnitRepository;
+import com.origincrow.garmentservice.service.GarmentStateRules;
+import com.origincrow.garmentservice.service.GarmentStates;
 import com.origincrow.garmentservice.service.interfaces.GarmentUnitService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -37,7 +41,13 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
         String ubicacionInicial = request.getUbicacionActual();
 
         if (ubicacionInicial == null || ubicacionInicial.isBlank()) {
-            ubicacionInicial = "PRODUCCION";
+            ubicacionInicial = GarmentStates.PRODUCCION;
+        }
+
+        ubicacionInicial = ubicacionInicial.trim().toUpperCase(Locale.ROOT);
+
+        if (!GarmentStates.LOCATIONS.contains(ubicacionInicial)) {
+            throw new BusinessException("Ubicación no válida: " + ubicacionInicial);
         }
 
         GarmentUnit garmentUnit = new GarmentUnit();
@@ -50,8 +60,8 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
         garmentUnit.setTalla(request.getTalla());
         garmentUnit.setColor(request.getColor());
         garmentUnit.setUbicacionActual(ubicacionInicial);
-        garmentUnit.setEstadoProduccion("CREADA");
-        garmentUnit.setEstadoComercial("NO_DISPONIBLE");
+        garmentUnit.setEstadoProduccion(GarmentStates.CREADA);
+        garmentUnit.setEstadoComercial(GarmentStates.NO_DISPONIBLE);
         garmentUnit.setFechaCreacion(now);
         garmentUnit.setFechaActualizacion(now);
 
@@ -126,26 +136,114 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
 
     @Override
     public GarmentUnitResponse updateGarmentUnitStatus(Long id, GarmentUnitUpdateRequest request) {
+
         GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
 
-        if (request.getEstadoProduccion() != null && !request.getEstadoProduccion().isBlank()) {
-            garmentUnit.setEstadoProduccion(request.getEstadoProduccion());
-        }
+        GarmentStateRules.Target target = GarmentStateRules.resolve(
+                garmentUnit.getEstadoProduccion(),
+                garmentUnit.getEstadoComercial(),
+                garmentUnit.getUbicacionActual(),
+                request.getEstadoProduccion(),
+                request.getEstadoComercial(),
+                request.getUbicacionActual()
+        );
 
-        if (request.getEstadoComercial() != null && !request.getEstadoComercial().isBlank()) {
-            garmentUnit.setEstadoComercial(request.getEstadoComercial());
-        }
-
-        if (request.getUbicacionActual() != null && !request.getUbicacionActual().isBlank()) {
-            garmentUnit.setUbicacionActual(request.getUbicacionActual());
-        }
-
+        garmentUnit.setEstadoProduccion(target.estadoProduccion());
+        garmentUnit.setEstadoComercial(target.estadoComercial());
+        garmentUnit.setUbicacionActual(target.ubicacionActual());
         garmentUnit.setFechaActualizacion(LocalDateTime.now(ZoneId.systemDefault()));
 
         GarmentUnit updatedGarmentUnit = garmentUnitRepository.save(garmentUnit);
 
         return mapToResponse(updatedGarmentUnit);
+    }
+
+    @Override
+    @Transactional
+    public GarmentUnitResponse markAsSold(Long id, String canalVenta) {
+
+        GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+
+        String canal = normalize(canalVenta);
+        List<String> ubicacionesPermitidas = allowedLocationsForChannel(canal);
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+
+        int updated = garmentUnitRepository.markAsSoldIfAvailable(id, ubicacionesPermitidas, now);
+
+        if (updated == 0) {
+            throw new BusinessException(explainWhyNotSellable(garmentUnit, canal));
+        }
+
+        GarmentUnit soldGarmentUnit = garmentUnitRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+
+        if (GarmentStates.CANAL_TIENDA_FISICA.equals(canal)) {
+            // En tienda física el cliente se lleva la prenda en el momento.
+            soldGarmentUnit.setUbicacionActual(GarmentStates.CLIENTE);
+            soldGarmentUnit.setFechaActualizacion(now);
+            soldGarmentUnit = garmentUnitRepository.save(soldGarmentUnit);
+        }
+
+        return mapToResponse(soldGarmentUnit);
+    }
+
+    @Override
+    @Transactional
+    public GarmentUnitResponse releaseSale(Long id, String canalVenta) {
+
+        GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+
+        if (!GarmentStates.VENDIDA.equals(garmentUnit.getEstadoComercial())) {
+            throw new BusinessException("Solo se puede liberar una prenda en estado VENDIDA");
+        }
+
+        garmentUnit.setEstadoComercial(GarmentStates.DISPONIBLE);
+
+        if (GarmentStates.CANAL_TIENDA_FISICA.equals(normalize(canalVenta))) {
+            garmentUnit.setUbicacionActual(GarmentStates.TIENDA_FISICA);
+        }
+
+        garmentUnit.setFechaActualizacion(LocalDateTime.now(ZoneId.systemDefault()));
+
+        return mapToResponse(garmentUnitRepository.save(garmentUnit));
+    }
+
+    private List<String> allowedLocationsForChannel(String canal) {
+        if (GarmentStates.CANAL_TIENDA_FISICA.equals(canal)) {
+            return List.of(GarmentStates.TIENDA_FISICA);
+        }
+
+        if (GarmentStates.CANAL_ONLINE.equals(canal)) {
+            return List.of(GarmentStates.BODEGA, GarmentStates.VENTA_ONLINE);
+        }
+
+        throw new BusinessException("Canal de venta no válido: " + canal);
+    }
+
+    private String explainWhyNotSellable(GarmentUnit garmentUnit, String canal) {
+        if (GarmentStates.SOLD_STATES.contains(garmentUnit.getEstadoComercial())) {
+            return "La prenda ya fue vendida";
+        }
+
+        if (!GarmentStates.DISPONIBLE.equals(garmentUnit.getEstadoComercial())) {
+            return "La prenda no está disponible para la venta (estado: "
+                    + garmentUnit.getEstadoComercial() + ")";
+        }
+
+        if (GarmentStates.CANAL_TIENDA_FISICA.equals(canal)) {
+            return "La prenda está en " + garmentUnit.getUbicacionActual()
+                    + "; para venderla en tienda física debe estar en TIENDA_FISICA";
+        }
+
+        return "La prenda está en " + garmentUnit.getUbicacionActual()
+                + "; para venderla online debe estar en BODEGA o VENTA_ONLINE";
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
     }
 
     private void validateCreateRequest(GarmentUnitRequest request) {

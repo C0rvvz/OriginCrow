@@ -27,4 +27,8 @@ public interface GarmentUnitService {
     List<GarmentUnitResponse> getGarmentUnitsByEstadoProduccion(String estadoProduccion);
 
     GarmentUnitResponse updateGarmentUnitStatus(Long id, GarmentUnitUpdateRequest request);
+
+    GarmentUnitResponse markAsSold(Long id, String canalVenta);
+
+    GarmentUnitResponse releaseSale(Long id, String canalVenta);
 }

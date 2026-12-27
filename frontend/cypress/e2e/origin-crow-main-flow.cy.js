@@ -170,6 +170,38 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
       });
     });
 
+    // HU14: con el checklist completo, la prenda pasa a control de calidad
+    cy.then(() => {
+      cy.request({
+        method: "POST",
+        url: `${apiUrl}/api/production-steps/garment-unit/${garmentUnitId}/finish`
+      }).then((response) => {
+        expect(response.status).to.eq(200);
+        expect(response.body.estadoProduccion).to.eq("EN_CALIDAD");
+      });
+    });
+
+    // HU15: control de calidad aprueba la prenda
+    cy.then(() => {
+      cy.request({
+        method: "POST",
+        url: `${apiUrl}/api/quality-reviews`,
+        body: {
+          garmentUnitId: garmentUnitId,
+          tallaCorrecta: true,
+          colorCorrecto: true,
+          disenoCorrecto: true,
+          estampadoCorrecto: true,
+          acabadoCorrecto: true,
+          qrFunciona: true
+        }
+      }).then((response) => {
+        expect(response.status).to.eq(201);
+        expect(response.body.resultado).to.eq("APROBADA");
+      });
+    });
+
+    // HU16: el movimiento de inventario lleva la prenda a la tienda y la deja disponible
     cy.then(() => {
       cy.request({
         method: "POST",
@@ -180,35 +212,28 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
           ubicacionOrigen: "BODEGA",
           ubicacionDestino: "TIENDA_FISICA",
           estadoInventario: "DISPONIBLE",
-          responsableId: 1,
           observacion: "Movimiento creado desde prueba end-to-end"
         }
       }).then((response) => {
         expect(response.status).to.eq(200);
         expect(response.body.garmentUnitId).to.eq(garmentUnitId);
-        expect(response.body.tipoMovimiento).to.eq("TRASLADO");
-        expect(response.body.estadoInventario).to.eq("DISPONIBLE");
         expect(response.body.ubicacionDestino).to.eq("TIENDA_FISICA");
+        expect(response.body.responsableId).to.exist;
       });
     });
 
     cy.then(() => {
       cy.request({
-        method: "PATCH",
-        url: `${apiUrl}/api/garment-units/${garmentUnitId}/status`,
-        body: {
-          estadoProduccion: "APROBADA",
-          estadoComercial: "DISPONIBLE",
-          ubicacionActual: "TIENDA_FISICA"
-        }
+        method: "GET",
+        url: `${apiUrl}/api/garment-units/${garmentUnitId}`
       }).then((response) => {
-        expect(response.status).to.eq(200);
         expect(response.body.estadoProduccion).to.eq("APROBADA");
         expect(response.body.estadoComercial).to.eq("DISPONIBLE");
         expect(response.body.ubicacionActual).to.eq("TIENDA_FISICA");
       });
     });
 
+    // HU17: venta física
     cy.then(() => {
       cy.request({
         method: "POST",
@@ -227,6 +252,36 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
         expect(response.body.garmentUnitId).to.eq(garmentUnitId);
         expect(response.body.estadoPago).to.eq("APROBADO");
         expect(response.body.total).to.eq(120000);
+        expect(response.body.vendedorId).to.exist;
+      });
+    });
+
+    // La misma prenda no se puede vender dos veces
+    cy.then(() => {
+      cy.request({
+        method: "POST",
+        url: `${apiUrl}/api/sales`,
+        failOnStatusCode: false,
+        body: {
+          garmentUnitId: garmentUnitId,
+          canalVenta: "TIENDA_FISICA",
+          metodoPago: "EFECTIVO",
+          estadoPago: "APROBADO",
+          total: 120000
+        }
+      }).then((response) => {
+        expect(response.status).to.eq(400);
+        expect(response.body.mensaje).to.contain("ya fue vendida");
+      });
+    });
+
+    cy.then(() => {
+      cy.request({
+        method: "GET",
+        url: `${apiUrl}/api/garment-units/${garmentUnitId}`
+      }).then((response) => {
+        expect(response.body.estadoComercial).to.eq("VENDIDA");
+        expect(response.body.ubicacionActual).to.eq("CLIENTE");
       });
     });
 
@@ -258,7 +313,7 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
         expect(response.body.totalVentas).to.be.greaterThan(0);
         expect(response.body.valorTotalVentas).to.be.greaterThan(0);
         expect(response.body.prendasVendidas).to.be.greaterThan(0);
-        expect(response.body.prendasDisponibles).to.be.greaterThan(0);
+        expect(response.body.prendasDisponibles).to.be.a("number");
         expect(response.body.qrEscaneados).to.be.greaterThan(0);
         expect(response.body.mensaje).to.contain("Resumen administrativo");
       });

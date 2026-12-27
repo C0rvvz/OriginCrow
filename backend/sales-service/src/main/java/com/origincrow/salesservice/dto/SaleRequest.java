@@ -33,4 +33,10 @@ public class SaleRequest {
     private BigDecimal total;
 
     private String observacion;
+
+    /**
+     * Lo llena el controlador con el usuario autenticado (X-User-Id del API Gateway).
+     * Cualquier valor que envíe el cliente se reemplaza.
+     */
+    private Long vendedorId;
 }

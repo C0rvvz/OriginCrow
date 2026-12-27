@@ -64,7 +64,7 @@ class AccessPolicyTest {
     void storePermissions() {
         assertThat(decide(HttpMethod.POST, "/api/sales", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
         assertThat(decide(HttpMethod.POST, "/api/inventory-movements", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
-        assertThat(decide(HttpMethod.PATCH, "/api/garment-units/9/status", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.PATCH, "/api/garment-units/9/status", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
         assertThat(decide(HttpMethod.POST, "/api/garment-units", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
     }
 
@@ -92,5 +92,24 @@ class AccessPolicyTest {
         assertThat(policy.findRule(HttpMethod.GET, "/api/desconocida")).isEmpty();
         assertThat(policy.findRule(HttpMethod.DELETE, "/api/sales/3")).isEmpty();
         assertThat(policy.findRule(HttpMethod.POST, "/api/public/qr/abc")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Las rutas internas de venta de prendas no se exponen por el gateway")
+    void internalGarmentSaleRoutesAreBlocked() {
+        assertThat(policy.findRule(HttpMethod.POST, "/api/garment-units/5/sell")).isEmpty();
+        assertThat(policy.findRule(HttpMethod.POST, "/api/garment-units/5/release-sale")).isEmpty();
+        assertThat(decide(HttpMethod.PATCH, "/api/garment-units/5/status", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
+    }
+
+    @Test
+    @DisplayName("Solo calidad o administrador registran revisiones de calidad")
+    void qualityReviewPermissions() {
+        AuthenticatedUser calidad = new AuthenticatedUser(4L, "calidad@origincrow.co", Roles.CALIDAD);
+
+        assertThat(decide(HttpMethod.POST, "/api/quality-reviews", calidad)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/quality-reviews", PRODUCCION)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/quality-reviews/garment-unit/3", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/quality-reviews", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
     }
 }

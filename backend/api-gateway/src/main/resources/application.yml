@@ -40,7 +40,7 @@ spring:
             - id: production-service
               uri: ${PRODUCTION_SERVICE_URL:http://localhost:8085}
               predicates:
-                - Path=/api/production-steps/**,/api/production-batches/**
+                - Path=/api/production-steps/**,/api/production-batches/**,/api/quality-reviews/**
 
             - id: inventory-service
               uri: ${INVENTORY_SERVICE_URL:http://localhost:8086}
@@ -58,6 +58,10 @@ spring:
                 - Path=/api/reports/**
 server:
   port: 8080
+  # Sin forzar charset: el gateway reenvía también imágenes (QR) y no debe alterarlas.
+  servlet:
+    encoding:
+      charset: UTF-8
 
 app:
   cors:

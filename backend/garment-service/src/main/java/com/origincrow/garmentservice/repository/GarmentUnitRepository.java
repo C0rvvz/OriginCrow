@@ -2,7 +2,12 @@ package com.origincrow.garmentservice.repository;
 
 import com.origincrow.garmentservice.entity.GarmentUnit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long> {
@@ -22,4 +27,24 @@ public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long> 
     List<GarmentUnit> findByUbicacionActual(String ubicacionActual);
 
     boolean existsByCollectionIdAndNumeroEdicion(Long collectionId, Integer numeroEdicion);
+
+    /**
+     * Marca la prenda como VENDIDA solo si sigue DISPONIBLE y está en una ubicación permitida.
+     * Es una sola sentencia UPDATE en la base de datos, así que dos ventas simultáneas
+     * de la misma prenda no pueden tener éxito las dos: la segunda actualiza 0 filas.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update GarmentUnit g
+               set g.estadoComercial = 'VENDIDA',
+                   g.fechaActualizacion = :fecha
+             where g.id = :id
+               and g.estadoComercial = 'DISPONIBLE'
+               and g.ubicacionActual in :ubicacionesPermitidas
+            """)
+    int markAsSoldIfAvailable(
+            @Param("id") Long id,
+            @Param("ubicacionesPermitidas") Collection<String> ubicacionesPermitidas,
+            @Param("fecha") LocalDateTime fecha
+    );
 }

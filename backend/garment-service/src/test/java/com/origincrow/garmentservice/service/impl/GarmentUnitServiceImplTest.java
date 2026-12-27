@@ -4,6 +4,7 @@ import com.origincrow.garmentservice.dto.GarmentUnitRequest;
 import com.origincrow.garmentservice.dto.GarmentUnitResponse;
 import com.origincrow.garmentservice.dto.GarmentUnitUpdateRequest;
 import com.origincrow.garmentservice.entity.GarmentUnit;
+import com.origincrow.garmentservice.exception.BusinessException;
 import com.origincrow.garmentservice.exception.ResourceNotFoundException;
 import com.origincrow.garmentservice.repository.GarmentUnitRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +21,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -176,6 +180,7 @@ class GarmentUnitServiceImplTest {
     @DisplayName("Debe actualizar el estado de una prenda")
     void updateGarmentUnitStatusShouldUpdateStatus() {
         GarmentUnit existingGarmentUnit = buildGarmentUnit();
+        existingGarmentUnit.setEstadoProduccion("EN_CALIDAD");
 
         GarmentUnitUpdateRequest request = new GarmentUnitUpdateRequest();
         request.setEstadoProduccion("APROBADA");
@@ -210,6 +215,115 @@ class GarmentUnitServiceImplTest {
                 .hasMessageContaining("Prenda no encontrada");
 
         verify(garmentUnitRepository).findById(99L);
+    }
+
+    @Test
+    @DisplayName("No permite poner a la venta una prenda sin control de calidad")
+    void updateGarmentUnitStatusShouldRejectInvalidTransition() {
+        GarmentUnitUpdateRequest request = new GarmentUnitUpdateRequest();
+        request.setEstadoComercial("DISPONIBLE");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(buildGarmentUnit()));
+
+        assertThatThrownBy(() -> garmentUnitService.updateGarmentUnitStatus(1L, request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("control de calidad");
+
+        verify(garmentUnitRepository, never()).save(any(GarmentUnit.class));
+    }
+
+    @Test
+    @DisplayName("Rechaza una ubicación inicial desconocida")
+    void createGarmentUnitShouldRejectUnknownLocation() {
+        GarmentUnitRequest request = buildRequest();
+        request.setUbicacionActual("CASA");
+
+        assertThatThrownBy(() -> garmentUnitService.createGarmentUnit(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Ubicación no válida");
+    }
+
+    @Test
+    @DisplayName("Venta en tienda física: marca VENDIDA y deja la prenda con el cliente")
+    void markAsSoldInStoreShouldSellAndMoveToCustomer() {
+        GarmentUnit available = buildGarmentUnit();
+        available.setEstadoProduccion("APROBADA");
+        available.setEstadoComercial("DISPONIBLE");
+        available.setUbicacionActual("TIENDA_FISICA");
+
+        GarmentUnit sold = buildGarmentUnit();
+        sold.setEstadoProduccion("APROBADA");
+        sold.setEstadoComercial("VENDIDA");
+        sold.setUbicacionActual("TIENDA_FISICA");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(available), Optional.of(sold));
+        when(garmentUnitRepository.markAsSoldIfAvailable(eq(1L), eq(List.of("TIENDA_FISICA")), any(LocalDateTime.class)))
+                .thenReturn(1);
+        when(garmentUnitRepository.save(any(GarmentUnit.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        GarmentUnitResponse response = garmentUnitService.markAsSold(1L, "tienda_fisica");
+
+        assertThat(response.getEstadoComercial()).isEqualTo("VENDIDA");
+        assertThat(response.getUbicacionActual()).isEqualTo("CLIENTE");
+    }
+
+    @Test
+    @DisplayName("No permite vender dos veces la misma prenda")
+    void markAsSoldShouldFailWhenAlreadySold() {
+        GarmentUnit sold = buildGarmentUnit();
+        sold.setEstadoComercial("VENDIDA");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(sold));
+        when(garmentUnitRepository.markAsSoldIfAvailable(eq(1L), anyList(), any(LocalDateTime.class)))
+                .thenReturn(0);
+
+        assertThatThrownBy(() -> garmentUnitService.markAsSold(1L, "TIENDA_FISICA"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ya fue vendida");
+    }
+
+    @Test
+    @DisplayName("Explica por qué no se puede vender una prenda que está en otra ubicación")
+    void markAsSoldShouldExplainWrongLocation() {
+        GarmentUnit inWarehouse = buildGarmentUnit();
+        inWarehouse.setEstadoProduccion("APROBADA");
+        inWarehouse.setEstadoComercial("DISPONIBLE");
+        inWarehouse.setUbicacionActual("BODEGA");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(inWarehouse));
+        when(garmentUnitRepository.markAsSoldIfAvailable(eq(1L), anyList(), any(LocalDateTime.class)))
+                .thenReturn(0);
+
+        assertThatThrownBy(() -> garmentUnitService.markAsSold(1L, "TIENDA_FISICA"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("debe estar en TIENDA_FISICA");
+
+        assertThatThrownBy(() -> garmentUnitService.markAsSold(1L, "TRUEQUE"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Canal de venta no válido");
+    }
+
+    @Test
+    @DisplayName("Liberar una venta devuelve la prenda a disponible en la tienda")
+    void releaseSaleShouldRestoreAvailability() {
+        GarmentUnit sold = buildGarmentUnit();
+        sold.setEstadoProduccion("APROBADA");
+        sold.setEstadoComercial("VENDIDA");
+        sold.setUbicacionActual("CLIENTE");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(sold));
+        when(garmentUnitRepository.save(any(GarmentUnit.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        GarmentUnitResponse response = garmentUnitService.releaseSale(1L, "TIENDA_FISICA");
+
+        assertThat(response.getEstadoComercial()).isEqualTo("DISPONIBLE");
+        assertThat(response.getUbicacionActual()).isEqualTo("TIENDA_FISICA");
+
+        GarmentUnit notSold = buildGarmentUnit();
+        when(garmentUnitRepository.findById(2L)).thenReturn(Optional.of(notSold));
+
+        assertThatThrownBy(() -> garmentUnitService.releaseSale(2L, "TIENDA_FISICA"))
+                .isInstanceOf(BusinessException.class);
     }
 
     private GarmentUnitRequest buildRequest() {

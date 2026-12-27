@@ -80,43 +80,12 @@ class ReportServiceImplTest {
                 ]
                 """);
 
-        mockInventory("""
+        mockGarments("""
                 [
-                  {
-                    "id": 1,
-                    "garmentUnitId": 10,
-                    "tipoMovimiento": "TRASLADO",
-                    "estadoInventario": "DISPONIBLE"
-                  },
-                  {
-                    "id": 2,
-                    "garmentUnitId": 11,
-                    "tipoMovimiento": "SALIDA",
-                    "estadoInventario": "VENDIDA"
-                  }
-                ]
-                """);
-
-        mockProduction("""
-                [
-                  {
-                    "id": 1,
-                    "garmentUnitId": 10,
-                    "nombrePaso": "ESTAMPADO",
-                    "estado": "PENDIENTE"
-                  },
-                  {
-                    "id": 2,
-                    "garmentUnitId": 10,
-                    "nombrePaso": "CALIDAD",
-                    "estado": "EN_PROCESO"
-                  },
-                  {
-                    "id": 3,
-                    "garmentUnitId": 11,
-                    "nombrePaso": "EMPAQUE",
-                    "estado": "COMPLETADO"
-                  }
+                  { "id": 10, "estadoProduccion": "APROBADA", "estadoComercial": "VENDIDA" },
+                  { "id": 11, "estadoProduccion": "APROBADA", "estadoComercial": "DISPONIBLE" },
+                  { "id": 12, "estadoProduccion": "EN_PRODUCCION", "estadoComercial": "NO_DISPONIBLE" },
+                  { "id": 13, "estadoProduccion": "EN_CALIDAD", "estadoComercial": "NO_DISPONIBLE" }
                 ]
                 """);
 
@@ -417,10 +386,7 @@ class ReportServiceImplTest {
         mockServer.expect(requestTo(SALES_URL + "/api/sales"))
                 .andRespond(withServerError());
 
-        mockServer.expect(requestTo(INVENTORY_URL + "/api/inventory-movements"))
-                .andRespond(withServerError());
-
-        mockServer.expect(requestTo(PRODUCTION_URL + "/api/production-steps"))
+        mockServer.expect(requestTo(GARMENT_URL + "/api/garment-units"))
                 .andRespond(withServerError());
 
         mockServer.expect(requestTo(QR_URL + "/api/qr-tokens"))
@@ -441,16 +407,6 @@ class ReportServiceImplTest {
 
     private void mockSales(String json) {
         mockServer.expect(requestTo(SALES_URL + "/api/sales"))
-                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
-    }
-
-    private void mockInventory(String json) {
-        mockServer.expect(requestTo(INVENTORY_URL + "/api/inventory-movements"))
-                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
-    }
-
-    private void mockProduction(String json) {
-        mockServer.expect(requestTo(PRODUCTION_URL + "/api/production-steps"))
                 .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
     }
 

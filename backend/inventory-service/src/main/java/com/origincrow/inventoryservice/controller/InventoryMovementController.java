@@ -19,8 +19,14 @@ public class InventoryMovementController {
 
     @PostMapping
     public ResponseEntity<InventoryMovementResponse> createInventoryMovement(
-            @Valid @RequestBody InventoryMovementRequest request
+            @Valid @RequestBody InventoryMovementRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) Long usuarioId
     ) {
+        // Si no se indica responsable, se usa el usuario autenticado que envía el API Gateway.
+        if (request.getResponsableId() == null) {
+            request.setResponsableId(usuarioId);
+        }
+
         InventoryMovementResponse response = inventoryMovementService.createInventoryMovement(request);
         return ResponseEntity.ok(response);
     }

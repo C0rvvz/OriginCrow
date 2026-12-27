@@ -43,4 +43,8 @@ public class Sale {
     private LocalDateTime fechaVenta;
 
     private String observacion;
+
+    /** Empleado que registró la venta (lo envía el API Gateway). */
+    @Column(name = "vendedor_id")
+    private Long vendedorId;
 }

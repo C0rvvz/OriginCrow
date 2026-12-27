@@ -126,7 +126,8 @@ class ProductionStepControllerTest {
                 "Estampado iniciado",
                 2L,
                 LocalDateTime.now(),
-                null
+                null,
+                true
         );
 
         when(productionStepService.updateProductionStep(any(Long.class), any(ProductionStepUpdateRequest.class)))
@@ -159,7 +160,8 @@ class ProductionStepControllerTest {
                 "Estampado realizado correctamente",
                 2L,
                 LocalDateTime.now(),
-                LocalDateTime.now()
+                LocalDateTime.now(),
+                true
         );
 
         when(productionStepService.completeProductionStep(any(Long.class), any(ProductionStepUpdateRequest.class)))
@@ -203,7 +205,8 @@ class ProductionStepControllerTest {
                 "Paso inicial de estampado",
                 1L,
                 LocalDateTime.now(),
-                null
+                null,
+                true
         );
     }
 }

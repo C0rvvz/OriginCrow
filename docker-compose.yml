@@ -100,9 +100,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      GARMENT_SERVICE_URL: http://garment-service:8083
     depends_on:
       mysql:
         condition: service_healthy
+      garment-service:
+        condition: service_started
 
   sales-service:
     build:
@@ -112,9 +115,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_sales_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      GARMENT_SERVICE_URL: http://garment-service:8083
     depends_on:
       mysql:
         condition: service_healthy
+      garment-service:
+        condition: service_started
 
   report-service:
     build:

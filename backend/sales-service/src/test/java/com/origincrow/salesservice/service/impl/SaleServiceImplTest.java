@@ -1,8 +1,10 @@
 package com.origincrow.salesservice.service.impl;
 
+import com.origincrow.salesservice.client.GarmentClient;
 import com.origincrow.salesservice.dto.SaleRequest;
 import com.origincrow.salesservice.dto.SaleResponse;
 import com.origincrow.salesservice.entity.Sale;
+import com.origincrow.salesservice.exception.BusinessException;
 import com.origincrow.salesservice.exception.ResourceNotFoundException;
 import com.origincrow.salesservice.repository.SaleRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +22,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +33,9 @@ class SaleServiceImplTest {
 
     @Mock
     private SaleRepository saleRepository;
+
+    @Mock
+    private GarmentClient garmentClient;
 
     @InjectMocks
     private SaleServiceImpl saleService;
@@ -53,6 +61,7 @@ class SaleServiceImplTest {
         assertThat(response.getObservacion()).isEqualTo("Venta realizada en tienda física");
 
         verify(saleRepository).save(any(Sale.class));
+        verify(garmentClient).markAsSold(1L, "TIENDA_FISICA");
     }
 
     @Test
@@ -148,6 +157,72 @@ class SaleServiceImplTest {
         assertThat(response.get(0).getEstadoPago()).isEqualTo("APROBADO");
 
         verify(saleRepository).findByEstadoPago("APROBADO");
+    }
+
+    @Test
+    @DisplayName("Guarda el vendedor y normaliza canal y método de pago")
+    void createSaleStoresSellerAndNormalizes() {
+        SaleRequest request = buildRequest();
+        request.setCanalVenta(" tienda_fisica ");
+        request.setMetodoPago("efectivo");
+        request.setVendedorId(9L);
+        when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SaleResponse response = saleService.createSale(request);
+
+        assertThat(response.getVendedorId()).isEqualTo(9L);
+        assertThat(response.getCanalVenta()).isEqualTo("TIENDA_FISICA");
+        assertThat(response.getMetodoPago()).isEqualTo("EFECTIVO");
+    }
+
+    @Test
+    @DisplayName("Rechaza pago no aprobado, canal desconocido y total en cero sin tocar la prenda")
+    void createSaleValidatesRequest() {
+        SaleRequest pending = buildRequest();
+        pending.setEstadoPago("PENDIENTE");
+        assertThatThrownBy(() -> saleService.createSale(pending))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("APROBADO");
+
+        SaleRequest badChannel = buildRequest();
+        badChannel.setCanalVenta("TRUEQUE");
+        assertThatThrownBy(() -> saleService.createSale(badChannel))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Canal de venta no válido");
+
+        SaleRequest zero = buildRequest();
+        zero.setTotal(BigDecimal.ZERO);
+        assertThatThrownBy(() -> saleService.createSale(zero))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("mayor a cero");
+
+        verify(garmentClient, never()).markAsSold(anyLong(), anyString());
+    }
+
+    @Test
+    @DisplayName("Si la prenda no se puede vender, no registra la venta")
+    void createSaleStopsWhenGarmentNotSellable() {
+        SaleRequest request = buildRequest();
+        when(garmentClient.markAsSold(1L, "TIENDA_FISICA"))
+                .thenThrow(new BusinessException("La prenda ya fue vendida"));
+
+        assertThatThrownBy(() -> saleService.createSale(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage("La prenda ya fue vendida");
+
+        verify(saleRepository, never()).save(any(Sale.class));
+    }
+
+    @Test
+    @DisplayName("Si falla al guardar la venta, libera la prenda")
+    void createSaleReleasesGarmentWhenSaveFails() {
+        SaleRequest request = buildRequest();
+        when(saleRepository.save(any(Sale.class))).thenThrow(new IllegalStateException("BD caída"));
+
+        assertThatThrownBy(() -> saleService.createSale(request))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(garmentClient).releaseSale(1L, "TIENDA_FISICA");
     }
 
     private SaleRequest buildRequest() {

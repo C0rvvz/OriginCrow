@@ -28,4 +28,6 @@ public class ProductionStepResponse {
     private LocalDateTime fechaCreacion;
 
     private LocalDateTime fechaCompletado;
+
+    private Boolean obligatorio;
 }

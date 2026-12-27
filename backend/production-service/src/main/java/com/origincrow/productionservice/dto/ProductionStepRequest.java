@@ -22,4 +22,7 @@ public class ProductionStepRequest {
     private String observacion;
 
     private Long responsableId;
+
+    /** Opcional. Si no se envía, el paso es obligatorio. */
+    private Boolean obligatorio;
 }

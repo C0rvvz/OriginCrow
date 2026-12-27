@@ -19,8 +19,11 @@ public class SaleController {
 
     @PostMapping
     public ResponseEntity<SaleResponse> createSale(
-            @Valid @RequestBody SaleRequest request
+            @Valid @RequestBody SaleRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) Long vendedorId
     ) {
+        request.setVendedorId(vendedorId);
+
         SaleResponse response = saleService.createSale(request);
         return ResponseEntity.ok(response);
     }

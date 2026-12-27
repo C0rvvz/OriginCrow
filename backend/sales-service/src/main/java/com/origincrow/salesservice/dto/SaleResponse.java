@@ -31,4 +31,6 @@ public class SaleResponse {
     private LocalDateTime fechaVenta;
 
     private String observacion;
+
+    private Long vendedorId;
 }

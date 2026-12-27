@@ -35,6 +35,7 @@ public class AccessPolicy {
     private static final Set<String> ADMIN = Set.of(ADMINISTRADOR);
     private static final Set<String> ADMIN_PRODUCCION = Set.of(ADMINISTRADOR, PRODUCCION);
     private static final Set<String> ADMIN_TIENDA = Set.of(ADMINISTRADOR, TIENDA_FISICA);
+    private static final Set<String> ADMIN_CALIDAD = Set.of(ADMINISTRADOR, CALIDAD);
     private static final Set<String> PRODUCCION_LECTURA = Set.of(ADMINISTRADOR, PRODUCCION, CALIDAD);
     private static final Set<String> MOVIMIENTOS = Set.of(ADMINISTRADOR, PRODUCCION, TIENDA_FISICA);
 
@@ -60,8 +61,11 @@ public class AccessPolicy {
             AccessRule.publicAccess("/api/public/qr/**", GET),
 
             // ---------- Prendas individuales ----------
-            AccessRule.roles("/api/garment-units/{id}/status", STAFF, PATCH),
-            AccessRule.roles("/api/garment-units/**", ADMIN_PRODUCCION, POST),
+            // El cambio manual de estado es solo para correcciones del administrador;
+            // el flujo normal cambia estados desde producción, calidad, inventario y ventas.
+            // /{id}/sell y /{id}/release-sale son internas: no tienen regla y quedan bloqueadas.
+            AccessRule.roles("/api/garment-units/{id}/status", ADMIN, PATCH),
+            AccessRule.roles("/api/garment-units", ADMIN_PRODUCCION, POST),
             AccessRule.roles("/api/garment-units/**", STAFF, GET),
 
             // ---------- QR interno ----------
@@ -73,6 +77,10 @@ public class AccessPolicy {
             AccessRule.roles("/api/production-batches/**", ADMIN_PRODUCCION, POST, PUT, PATCH, DELETE),
             AccessRule.roles("/api/production-steps/**", PRODUCCION_LECTURA, GET),
             AccessRule.roles("/api/production-steps/**", ADMIN_PRODUCCION, POST, PUT, PATCH, DELETE),
+
+            // ---------- Control de calidad (HU15) ----------
+            AccessRule.roles("/api/quality-reviews/**", STAFF, GET),
+            AccessRule.roles("/api/quality-reviews", ADMIN_CALIDAD, POST),
 
             // ---------- Inventario ----------
             AccessRule.roles("/api/inventory-movements/**", STAFF, GET),

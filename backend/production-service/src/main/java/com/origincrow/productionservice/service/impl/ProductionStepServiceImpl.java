@@ -38,6 +38,7 @@ public class ProductionStepServiceImpl implements ProductionStepService {
         productionStep.setResponsableId(request.getResponsableId());
         productionStep.setFechaCreacion(LocalDateTime.now());
         productionStep.setFechaCompletado(null);
+        productionStep.setObligatorio(request.getObligatorio() == null || request.getObligatorio());
 
         ProductionStep savedProductionStep = productionStepRepository.save(productionStep);
 
@@ -139,7 +140,8 @@ public class ProductionStepServiceImpl implements ProductionStepService {
                 productionStep.getObservacion(),
                 productionStep.getResponsableId(),
                 productionStep.getFechaCreacion(),
-                productionStep.getFechaCompletado()
+                productionStep.getFechaCompletado(),
+                productionStep.isRequired()
         );
     }
 }

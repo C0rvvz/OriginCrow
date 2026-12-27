@@ -1,8 +1,11 @@
 package com.origincrow.inventoryservice.service.impl;
 
+import com.origincrow.inventoryservice.client.GarmentClient;
+import com.origincrow.inventoryservice.client.GarmentStatusResponse;
 import com.origincrow.inventoryservice.dto.InventoryMovementRequest;
 import com.origincrow.inventoryservice.dto.InventoryMovementResponse;
 import com.origincrow.inventoryservice.entity.InventoryMovement;
+import com.origincrow.inventoryservice.exception.BusinessException;
 import com.origincrow.inventoryservice.exception.ResourceNotFoundException;
 import com.origincrow.inventoryservice.repository.InventoryMovementRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +22,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +33,9 @@ class InventoryMovementServiceImplTest {
 
     @Mock
     private InventoryMovementRepository inventoryMovementRepository;
+
+    @Mock
+    private GarmentClient garmentClient;
 
     @InjectMocks
     private InventoryMovementServiceImpl inventoryMovementService;
@@ -37,6 +46,7 @@ class InventoryMovementServiceImplTest {
         InventoryMovementRequest request = buildRequest();
         InventoryMovement savedMovement = buildMovement();
 
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
         when(inventoryMovementRepository.save(any(InventoryMovement.class))).thenReturn(savedMovement);
 
         InventoryMovementResponse response = inventoryMovementService.createInventoryMovement(request);
@@ -53,6 +63,7 @@ class InventoryMovementServiceImplTest {
         assertThat(response.getFechaMovimiento()).isNotNull();
 
         verify(inventoryMovementRepository).save(any(InventoryMovement.class));
+        verify(garmentClient).updateLocation(1L, "TIENDA_FISICA", "DISPONIBLE");
     }
 
     @Test
@@ -149,6 +160,96 @@ class InventoryMovementServiceImplTest {
         assertThat(response.get(0).getUbicacionDestino()).isEqualTo("TIENDA_FISICA");
 
         verify(inventoryMovementRepository).findByUbicacionDestino("TIENDA_FISICA");
+    }
+
+    private GarmentStatusResponse garment(String produccion, String comercial, String ubicacion) {
+        return new GarmentStatusResponse(1L, produccion, comercial, ubicacion);
+    }
+
+    @Test
+    @DisplayName("Usa la ubicación real de la prenda como origen si no se envía")
+    void fillsOriginFromGarment() {
+        InventoryMovementRequest request = buildRequest();
+        request.setUbicacionOrigen(null);
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
+        when(inventoryMovementRepository.save(any(InventoryMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        InventoryMovementResponse response = inventoryMovementService.createInventoryMovement(request);
+
+        assertThat(response.getUbicacionOrigen()).isEqualTo("BODEGA");
+    }
+
+    @Test
+    @DisplayName("Rechaza un origen que no coincide con la ubicación real")
+    void rejectsWrongOrigin() {
+        InventoryMovementRequest request = buildRequest();
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "PRODUCCION"));
+
+        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("La prenda está en PRODUCCION, no en BODEGA");
+
+        verify(garmentClient, never()).updateLocation(anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("No mueve prendas vendidas ni acepta estados desconocidos")
+    void rejectsSoldGarmentsAndUnknownStates() {
+        InventoryMovementRequest request = buildRequest();
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "VENDIDA", "CLIENTE"));
+
+        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ya fue vendida");
+
+        InventoryMovementRequest badState = buildRequest();
+        badState.setEstadoInventario("PERDIDA");
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
+
+        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(badState))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Estado de inventario no válido");
+    }
+
+    @Test
+    @DisplayName("Rechaza un movimiento que no cambia nada")
+    void rejectsNoOpMovement() {
+        InventoryMovementRequest request = buildRequest();
+        request.setUbicacionDestino("BODEGA");
+        request.setEstadoInventario("NO_DISPONIBLE");
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
+
+        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ya está en BODEGA");
+    }
+
+    @Test
+    @DisplayName("Si garment-service rechaza el cambio, no se guarda el movimiento")
+    void doesNotSaveWhenGarmentRejects() {
+        InventoryMovementRequest request = buildRequest();
+        when(garmentClient.getGarment(1L)).thenReturn(garment("EN_CALIDAD", "NO_DISPONIBLE", "BODEGA"));
+        when(garmentClient.updateLocation(1L, "TIENDA_FISICA", "DISPONIBLE"))
+                .thenThrow(new BusinessException("Solo una prenda aprobada por control de calidad puede estar disponible para la venta"));
+
+        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("control de calidad");
+
+        verify(inventoryMovementRepository, never()).save(any(InventoryMovement.class));
+    }
+
+    @Test
+    @DisplayName("Si falla al guardar el movimiento, devuelve la prenda a su estado anterior")
+    void restoresGarmentWhenSaveFails() {
+        InventoryMovementRequest request = buildRequest();
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "NO_DISPONIBLE", "BODEGA"));
+        when(inventoryMovementRepository.save(any(InventoryMovement.class))).thenThrow(new IllegalStateException("BD caída"));
+
+        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(garmentClient).updateLocation(1L, "BODEGA", "NO_DISPONIBLE");
     }
 
     private InventoryMovementRequest buildRequest() {

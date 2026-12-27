@@ -7,8 +7,6 @@ import com.origincrow.reportservice.dto.CustomerPurchaseResponse;
 import com.origincrow.reportservice.dto.CustomerReportResponse;
 import com.origincrow.reportservice.dto.GarmentStatusReportResponse;
 import com.origincrow.reportservice.dto.GarmentUnitReportItem;
-import com.origincrow.reportservice.dto.InventoryMovementReportItem;
-import com.origincrow.reportservice.dto.ProductionStepReportItem;
 import com.origincrow.reportservice.dto.QrTokenReportItem;
 import com.origincrow.reportservice.dto.ReportSummaryResponse;
 import com.origincrow.reportservice.dto.SaleReportItem;
@@ -23,6 +21,8 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -34,7 +34,7 @@ public class ReportServiceImpl implements ReportService {
     private static final String ESTADO_PRENDA_APROBADA = "APROBADA";
     private static final String ESTADO_RECHAZADA = "RECHAZADA";
     private static final String ESTADO_DISPONIBLE = "DISPONIBLE";
-    private static final String ESTADO_COMPLETADO = "COMPLETADO";
+    private static final Set<String> ESTADOS_EN_PRODUCCION = Set.of("CREADA", "EN_PRODUCCION");
     private static final String SIN_CANAL = "SIN_CANAL";
 
     private final RestClient restClient;
@@ -224,8 +224,7 @@ public class ReportServiceImpl implements ReportService {
     @Override
     public ReportSummaryResponse getSummary() {
         List<SaleReportItem> sales = getSales();
-        List<InventoryMovementReportItem> inventoryMovements = getInventoryMovements();
-        List<ProductionStepReportItem> productionSteps = getProductionSteps();
+        List<GarmentUnitReportItem> garmentUnits = getGarmentUnits();
         List<QrTokenReportItem> qrTokens = getQrTokens();
 
         Long totalVentas = (long) sales.size();
@@ -238,14 +237,15 @@ public class ReportServiceImpl implements ReportService {
                 .filter(sale -> ESTADO_PAGO_APROBADO.equalsIgnoreCase(sale.getEstadoPago()))
                 .count();
 
-        Long prendasDisponibles = inventoryMovements.stream()
-                .filter(movement -> ESTADO_DISPONIBLE.equalsIgnoreCase(movement.getEstadoInventario()))
+        // Se cuentan prendas según su estado actual (no movimientos históricos),
+        // así una prenda movida dos veces o ya vendida no se cuenta como disponible.
+        Long prendasDisponibles = garmentUnits.stream()
+                .filter(garment -> ESTADO_DISPONIBLE.equalsIgnoreCase(garment.getEstadoComercial()))
                 .count();
 
-        Long prendasEnProduccion = productionSteps.stream()
-                .filter(step -> !ESTADO_COMPLETADO.equalsIgnoreCase(step.getEstado()))
-                .map(ProductionStepReportItem::getGarmentUnitId)
-                .distinct()
+        Long prendasEnProduccion = garmentUnits.stream()
+                .filter(garment -> garment.getEstadoProduccion() != null)
+                .filter(garment -> ESTADOS_EN_PRODUCCION.contains(garment.getEstadoProduccion().toUpperCase(Locale.ROOT)))
                 .count();
 
         Long qrEscaneados = qrTokens.stream()
@@ -326,34 +326,6 @@ public class ReportServiceImpl implements ReportService {
                     .uri(salesServiceUrl + "/api/sales")
                     .retrieve()
                     .body(SaleReportItem[].class);
-
-            return response == null ? List.of() : Arrays.asList(response);
-
-        } catch (RestClientException exception) {
-            return List.of();
-        }
-    }
-
-    private List<InventoryMovementReportItem> getInventoryMovements() {
-        try {
-            InventoryMovementReportItem[] response = restClient.get()
-                    .uri(inventoryServiceUrl + "/api/inventory-movements")
-                    .retrieve()
-                    .body(InventoryMovementReportItem[].class);
-
-            return response == null ? List.of() : Arrays.asList(response);
-
-        } catch (RestClientException exception) {
-            return List.of();
-        }
-    }
-
-    private List<ProductionStepReportItem> getProductionSteps() {
-        try {
-            ProductionStepReportItem[] response = restClient.get()
-                    .uri(productionServiceUrl + "/api/production-steps")
-                    .retrieve()
-                    .body(ProductionStepReportItem[].class);
 
             return response == null ? List.of() : Arrays.asList(response);
 

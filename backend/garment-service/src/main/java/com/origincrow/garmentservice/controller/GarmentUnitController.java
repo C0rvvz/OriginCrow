@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.origincrow.garmentservice.dto.GarmentUnitUpdateRequest;
+import com.origincrow.garmentservice.dto.SaleTransitionRequest;
 
 import java.util.List;
 
@@ -81,5 +82,23 @@ public class GarmentUnitController {
     ) {
         GarmentUnitResponse response = garmentUnitService.updateGarmentUnitStatus(id, request);
         return ResponseEntity.ok(response);
+    }
+
+    /** Uso interno de sales-service. El API Gateway no expone esta ruta. */
+    @PostMapping("/{id}/sell")
+    public ResponseEntity<GarmentUnitResponse> markAsSold(
+            @PathVariable Long id,
+            @Valid @RequestBody SaleTransitionRequest request
+    ) {
+        return ResponseEntity.ok(garmentUnitService.markAsSold(id, request.canalVenta()));
+    }
+
+    /** Uso interno de sales-service para deshacer una venta que no se pudo registrar. */
+    @PostMapping("/{id}/release-sale")
+    public ResponseEntity<GarmentUnitResponse> releaseSale(
+            @PathVariable Long id,
+            @Valid @RequestBody SaleTransitionRequest request
+    ) {
+        return ResponseEntity.ok(garmentUnitService.releaseSale(id, request.canalVenta()));
     }
 }

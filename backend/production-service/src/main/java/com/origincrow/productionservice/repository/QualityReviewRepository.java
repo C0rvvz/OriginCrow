@@ -1,0 +1,11 @@
+package com.origincrow.productionservice.repository;
+
+import com.origincrow.productionservice.entity.QualityReview;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface QualityReviewRepository extends JpaRepository<QualityReview, Long> {
+
+    List<QualityReview> findByGarmentUnitIdOrderByFechaRevisionDesc(Long garmentUnitId);
+}

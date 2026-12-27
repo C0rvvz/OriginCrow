@@ -39,4 +39,12 @@ public class ProductionStep {
 
     @Column(name = "fecha_completado")
     private LocalDateTime fechaCompletado;
+
+    /** Si es obligatorio, la prenda no puede pasar a control de calidad sin completarlo (HU14). */
+    @Column(name = "obligatorio")
+    private Boolean obligatorio = Boolean.TRUE;
+
+    public boolean isRequired() {
+        return obligatorio == null || obligatorio;
+    }
 }

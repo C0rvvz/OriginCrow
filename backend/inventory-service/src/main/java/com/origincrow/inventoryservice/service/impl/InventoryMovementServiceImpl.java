@@ -1,40 +1,101 @@
 package com.origincrow.inventoryservice.service.impl;
 
+import com.origincrow.inventoryservice.client.GarmentClient;
+import com.origincrow.inventoryservice.client.GarmentStatusResponse;
 import com.origincrow.inventoryservice.dto.InventoryMovementRequest;
 import com.origincrow.inventoryservice.dto.InventoryMovementResponse;
 import com.origincrow.inventoryservice.entity.InventoryMovement;
+import com.origincrow.inventoryservice.exception.BusinessException;
 import com.origincrow.inventoryservice.exception.ResourceNotFoundException;
 import com.origincrow.inventoryservice.repository.InventoryMovementRepository;
 import com.origincrow.inventoryservice.service.interfaces.InventoryMovementService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class InventoryMovementServiceImpl implements InventoryMovementService {
 
+    private static final Set<String> SOLD_STATES = Set.of("VENDIDA", "ENTREGADA");
+    private static final Set<String> INVENTORY_STATES = Set.of("DISPONIBLE", "NO_DISPONIBLE");
+
     private final InventoryMovementRepository inventoryMovementRepository;
+    private final GarmentClient garmentClient;
 
     @Override
     public InventoryMovementResponse createInventoryMovement(InventoryMovementRequest request) {
 
+        GarmentStatusResponse garment = garmentClient.getGarment(request.getGarmentUnitId());
+
+        if (SOLD_STATES.contains(garment.estadoComercial())) {
+            throw new BusinessException("No se puede mover una prenda que ya fue vendida");
+        }
+
+        String ubicacionActual = garment.ubicacionActual();
+        String origen = isBlank(request.getUbicacionOrigen()) ? ubicacionActual : normalize(request.getUbicacionOrigen());
+        String destino = normalize(request.getUbicacionDestino());
+        String estado = normalize(request.getEstadoInventario());
+
+        if (!origen.equals(ubicacionActual)) {
+            throw new BusinessException("La prenda está en " + ubicacionActual + ", no en " + origen);
+        }
+
+        if (!INVENTORY_STATES.contains(estado)) {
+            throw new BusinessException("Estado de inventario no válido: " + estado
+                    + ". Use DISPONIBLE o NO_DISPONIBLE");
+        }
+
+        if (destino.equals(ubicacionActual) && estado.equals(garment.estadoComercial())) {
+            throw new BusinessException("La prenda ya está en " + destino + " con estado " + estado);
+        }
+
+        // Primero se actualiza la prenda: si garment-service rechaza el cambio
+        // (por ejemplo, poner disponible una prenda sin aprobar), no se registra el movimiento.
+        garmentClient.updateLocation(request.getGarmentUnitId(), destino, estado);
+
         InventoryMovement movement = new InventoryMovement();
 
         movement.setGarmentUnitId(request.getGarmentUnitId());
-        movement.setTipoMovimiento(request.getTipoMovimiento());
-        movement.setUbicacionOrigen(request.getUbicacionOrigen());
-        movement.setUbicacionDestino(request.getUbicacionDestino());
-        movement.setEstadoInventario(request.getEstadoInventario());
+        movement.setTipoMovimiento(normalize(request.getTipoMovimiento()));
+        movement.setUbicacionOrigen(origen);
+        movement.setUbicacionDestino(destino);
+        movement.setEstadoInventario(estado);
         movement.setResponsableId(request.getResponsableId());
         movement.setObservacion(request.getObservacion());
         movement.setFechaMovimiento(LocalDateTime.now());
 
-        InventoryMovement savedMovement = inventoryMovementRepository.save(movement);
+        try {
+            InventoryMovement savedMovement = inventoryMovementRepository.save(movement);
+            return mapToResponse(savedMovement);
+        } catch (RuntimeException exception) {
+            // Si no se pudo guardar el movimiento, se devuelve la prenda a como estaba.
+            restoreGarment(request.getGarmentUnitId(), ubicacionActual, garment.estadoComercial());
+            throw exception;
+        }
+    }
 
-        return mapToResponse(savedMovement);
+    private void restoreGarment(Long garmentUnitId, String ubicacion, String estadoComercial) {
+        try {
+            garmentClient.updateLocation(garmentUnitId, ubicacion, estadoComercial);
+        } catch (RuntimeException restoreException) {
+            log.error("No se pudo restaurar la prenda {} a {} / {}", garmentUnitId, ubicacion, estadoComercial,
+                    restoreException);
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
     }
 
     @Override
