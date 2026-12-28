@@ -212,6 +212,19 @@ class InventoryMovementServiceImplTest {
     }
 
     @Test
+    @DisplayName("No mueve prendas reservadas por un pedido online")
+    void rejectsReservedGarments() {
+        InventoryMovementRequest request = buildRequest();
+        when(garmentClient.getGarment(1L)).thenReturn(garment("APROBADA", "RESERVADA", "BODEGA"));
+
+        assertThatThrownBy(() -> inventoryMovementService.createInventoryMovement(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("reservada por un pedido online");
+
+        verify(garmentClient, never()).updateLocation(anyLong(), anyString(), anyString());
+    }
+
+    @Test
     @DisplayName("Rechaza un movimiento que no cambia nada")
     void rejectsNoOpMovement() {
         InventoryMovementRequest request = buildRequest();

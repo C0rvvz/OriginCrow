@@ -31,4 +31,13 @@ public interface GarmentUnitService {
     GarmentUnitResponse markAsSold(Long id, String canalVenta);
 
     GarmentUnitResponse releaseSale(Long id, String canalVenta);
+
+    /** Reserva la prenda para un pedido online (DISPONIBLE -> RESERVADA). Uso interno. */
+    GarmentUnitResponse reserve(Long id);
+
+    /** El pedido se pagó: la prenda reservada pasa a VENDIDA. Uso interno. */
+    GarmentUnitResponse confirmReservation(Long id);
+
+    /** El pedido se canceló o venció: la prenda vuelve a DISPONIBLE. Uso interno. */
+    GarmentUnitResponse releaseReservation(Long id);
 }

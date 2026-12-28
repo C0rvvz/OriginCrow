@@ -112,4 +112,37 @@ class AccessPolicyTest {
         assertThat(decide(HttpMethod.GET, "/api/quality-reviews/garment-unit/3", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
         assertThat(decide(HttpMethod.GET, "/api/quality-reviews", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
     }
+
+    @Test
+    @DisplayName("Pedidos online: el cliente compra y paga; el personal gestiona el envío")
+    void orderPermissions() {
+        assertThat(decide(HttpMethod.POST, "/api/orders", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.POST, "/api/orders", ADMIN)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/orders/my", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/pay", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/pay", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/cancel", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/cancel", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/orders/4", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/orders/4", PRODUCCION)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+
+        assertThat(decide(HttpMethod.GET, "/api/orders", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/orders", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.PATCH, "/api/orders/4/status", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.PATCH, "/api/orders/4/status", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(policy.findRule(HttpMethod.DELETE, "/api/orders/4")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Las rutas internas de reserva no se exponen y el historial de escaneos es solo para el personal")
+    void reservationRoutesAreInternalAndScansAreStaffOnly() {
+        assertThat(policy.findRule(HttpMethod.POST, "/api/garment-units/5/reserve")).isEmpty();
+        assertThat(policy.findRule(HttpMethod.POST, "/api/garment-units/5/confirm-reservation")).isEmpty();
+        assertThat(policy.findRule(HttpMethod.POST, "/api/garment-units/5/release-reservation")).isEmpty();
+
+        assertThat(decide(HttpMethod.GET, "/api/qr-scans", PRODUCCION)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/qr-scans", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/qr-tokens/3/scans", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+    }
 }

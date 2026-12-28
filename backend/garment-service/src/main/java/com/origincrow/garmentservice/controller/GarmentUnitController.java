@@ -101,4 +101,22 @@ public class GarmentUnitController {
     ) {
         return ResponseEntity.ok(garmentUnitService.releaseSale(id, request.canalVenta()));
     }
+
+    /** Uso interno de sales-service: reserva la prenda para un pedido online. */
+    @PostMapping("/{id}/reserve")
+    public ResponseEntity<GarmentUnitResponse> reserve(@PathVariable Long id) {
+        return ResponseEntity.ok(garmentUnitService.reserve(id));
+    }
+
+    /** Uso interno de sales-service: el pedido se pagó, la prenda reservada queda VENDIDA. */
+    @PostMapping("/{id}/confirm-reservation")
+    public ResponseEntity<GarmentUnitResponse> confirmReservation(@PathVariable Long id) {
+        return ResponseEntity.ok(garmentUnitService.confirmReservation(id));
+    }
+
+    /** Uso interno de sales-service: el pedido se canceló o venció, la prenda vuelve a DISPONIBLE. */
+    @PostMapping("/{id}/release-reservation")
+    public ResponseEntity<GarmentUnitResponse> releaseReservation(@PathVariable Long id) {
+        return ResponseEntity.ok(garmentUnitService.releaseReservation(id));
+    }
 }

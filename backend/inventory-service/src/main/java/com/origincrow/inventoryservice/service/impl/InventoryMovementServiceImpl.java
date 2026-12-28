@@ -38,6 +38,10 @@ public class InventoryMovementServiceImpl implements InventoryMovementService {
             throw new BusinessException("No se puede mover una prenda que ya fue vendida");
         }
 
+        if ("RESERVADA".equals(garment.estadoComercial())) {
+            throw new BusinessException("No se puede mover una prenda reservada por un pedido online");
+        }
+
         String ubicacionActual = garment.ubicacionActual();
         String origen = isBlank(request.getUbicacionOrigen()) ? ubicacionActual : normalize(request.getUbicacionOrigen());
         String destino = normalize(request.getUbicacionDestino());

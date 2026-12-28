@@ -36,10 +36,10 @@ y aplica los permisos por rol definidos en
 | Rol | Acceso principal |
 |---|---|
 | Visitante | Catálogo, ficha pública del QR, registro e inicio de sesión |
-| `CLIENTE` | Lo anterior + sus propias compras y su perfil |
+| `CLIENTE` | Lo anterior + comprar en la tienda online, sus pedidos, compras y perfil |
 | `PRODUCCION` | Prendas, QR, lotes y checklist de producción |
 | `CALIDAD` | Consulta de prendas y producción, revisiones de control de calidad |
-| `TIENDA_FISICA` | Inventario, movimientos y ventas físicas |
+| `TIENDA_FISICA` | Inventario, movimientos, ventas físicas y envío de pedidos online |
 | `ADMINISTRADOR` | Todo, incluidos usuarios, roles y reportes |
 
 Los empleados se crean desde `POST /api/auth/users` (solo administrador).
@@ -63,6 +63,39 @@ CREADA ──(finalizar producción)──▶ EN_PRODUCCION ──▶ EN_CALIDAD
 
 El cambio manual de estado (`PATCH /api/garment-units/{id}/status`) queda solo para el administrador
 y también respeta estas transiciones.
+
+## Tienda online en modo sandbox (Parte 3)
+
+```
+              crear pedido (reserva atómica)          pagar APROBADO
+DISPONIBLE ─────────────────────────────▶ RESERVADA ─────────────────▶ VENDIDA ──(entregado)──▶ ENTREGADA
+     ▲                                        │
+     └──── pago RECHAZADO, cancelación o 30 minutos sin pagar ┘
+```
+
+| Paso | Endpoint | Quién | Regla |
+|---|---|---|---|
+| Crear pedido | `POST /api/orders` | `CLIENTE` | Hasta 5 prendas, cada una `DISPONIBLE` en `BODEGA` o `VENTA_ONLINE`. El precio sale del catálogo. Máximo 3 pedidos sin pagar por cliente |
+| Mis pedidos | `GET /api/orders/my` | `CLIENTE` | Solo los propios |
+| Ver un pedido | `GET /api/orders/{id}` | dueño o personal | A otro cliente le responde 404 |
+| Pagar (sandbox) | `POST /api/orders/{id}/pay` | dueño | `{"metodoPago":"TARJETA\|PSE\|NEQUI\|DAVIPLATA","simularResultado":"APROBADO\|RECHAZADO"}`. Aprobado: prendas `VENDIDA` y una venta `ONLINE` por prenda. Rechazado: pedido cancelado y prendas liberadas |
+| Cancelar | `POST /api/orders/{id}/cancel` | dueño o personal | Solo pedidos `PENDIENTE_PAGO` |
+| Envío | `PATCH /api/orders/{id}/status` | `ADMINISTRADOR`, `TIENDA_FISICA` | `PAGADO → ENVIADO` (con `numeroGuia`) `→ ENTREGADO` (la prenda queda `ENTREGADA` en `CLIENTE`) |
+| Todos los pedidos | `GET /api/orders?estado=` | `ADMINISTRADOR`, `TIENDA_FISICA` | Filtro opcional por estado |
+
+- La reserva dura `ORDER_RESERVATION_MINUTES` (30 por defecto). Cada minuto, `sales-service` cancela los
+  pedidos vencidos y libera sus prendas.
+- Si `garment-service` no responde al confirmar o liberar una prenda, el pedido la marca como pendiente
+  y la tarea programada lo reintenta. Un pedido no se puede enviar mientras tenga prendas sin confirmar.
+- Una prenda `RESERVADA` no se puede mover de inventario ni cambiar a mano.
+- **Sandbox:** no se cobra ni se envían datos de tarjeta. Para producción se reemplaza `simularResultado`
+  por la confirmación de una pasarela real.
+
+### Historial de escaneos del QR
+
+Cada consulta a la ficha pública queda en `qr_scan_logs` con su resultado (`AUTENTICA`, `INACTIVO`
+o `NO_ENCONTRADO`), sin datos de quien escanea. El personal lo consulta en `GET /api/qr-scans?resultado=`
+o `GET /api/qr-tokens/{id}/scans`. Muchos `NO_ENCONTRADO` o un QR con escaneos anormales son señales de copia.
 
 ## Pruebas
 

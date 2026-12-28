@@ -18,6 +18,10 @@ import com.origincrow.qrservice.client.DesignClientResponse;
 import com.origincrow.qrservice.client.GarmentUnitClientResponse;
 import com.origincrow.qrservice.client.ProductClientResponse;
 import com.origincrow.qrservice.dto.QrAuthenticityResponse;
+import com.origincrow.qrservice.dto.QrScanLogResponse;
+import com.origincrow.qrservice.entity.QrScanLog;
+import com.origincrow.qrservice.repository.QrScanLogRepository;
+import com.origincrow.qrservice.service.scan.QrScanRecorder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -27,6 +31,8 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -38,6 +44,8 @@ public class QrTokenServiceImpl implements QrTokenService {
     private final QrTokenRepository qrTokenRepository;
     private final GarmentClient garmentClient;
     private final CatalogClient catalogClient;
+    private final QrScanRecorder scanRecorder;
+    private final QrScanLogRepository scanLogRepository;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
@@ -73,17 +81,7 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrAuthenticityResponse getPublicAuthenticity(String token) {
-        QrToken qrToken = qrTokenRepository.findByToken(token)
-                .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
-
-        if (!ESTADO_ACTIVO.equals(qrToken.getEstado())) {
-            throw new BusinessException("El QR no está activo");
-        }
-
-        qrToken.setCantidadEscaneos(qrToken.getCantidadEscaneos() + 1);
-        qrToken.setFechaUltimoEscaneo(LocalDateTime.now(ZoneId.systemDefault()));
-
-        QrToken updatedQrToken = qrTokenRepository.save(qrToken);
+        QrToken updatedQrToken = registerPublicScan(token);
 
         GarmentUnitClientResponse garmentUnit =
                 garmentClient.getGarmentUnitById(updatedQrToken.getGarmentUnitId());
@@ -190,19 +188,78 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrTokenResponse scanQrToken(String token) {
-        QrToken qrToken = qrTokenRepository.findByToken(token)
-                .orElseThrow(() -> new ResourceNotFoundException("QR no encontrado"));
+        return mapToResponse(registerPublicScan(token));
+    }
+
+    /**
+     * Escaneo desde la ficha pública: valida el QR, suma el contador y deja el registro
+     * en el historial, también cuando el código no existe o está inactivo.
+     */
+    private QrToken registerPublicScan(String token) {
+        QrToken qrToken = qrTokenRepository.findByToken(token).orElse(null);
+
+        if (qrToken == null) {
+            scanRecorder.record(token, null, QrScanRecorder.NO_ENCONTRADO);
+            throw new ResourceNotFoundException("QR no encontrado");
+        }
 
         if (!ESTADO_ACTIVO.equals(qrToken.getEstado())) {
+            scanRecorder.record(token, qrToken, QrScanRecorder.INACTIVO);
             throw new BusinessException("El QR no está activo");
         }
 
-        qrToken.setCantidadEscaneos(qrToken.getCantidadEscaneos() + 1);
+        int escaneos = qrToken.getCantidadEscaneos() == null ? 0 : qrToken.getCantidadEscaneos();
+        qrToken.setCantidadEscaneos(escaneos + 1);
         qrToken.setFechaUltimoEscaneo(LocalDateTime.now(ZoneId.systemDefault()));
 
         QrToken updatedQrToken = qrTokenRepository.save(qrToken);
+        scanRecorder.record(token, updatedQrToken, QrScanRecorder.AUTENTICA);
 
-        return mapToResponse(updatedQrToken);
+        return updatedQrToken;
+    }
+
+    @Override
+    public List<QrScanLogResponse> getScanLogs(String resultado) {
+        List<QrScanLog> scans;
+
+        if (resultado == null || resultado.isBlank()) {
+            scans = scanLogRepository.findTop200ByOrderByFechaDescIdDesc();
+        } else {
+            String filtro = resultado.trim().toUpperCase(Locale.ROOT);
+
+            if (!Set.of(QrScanRecorder.AUTENTICA, QrScanRecorder.INACTIVO, QrScanRecorder.NO_ENCONTRADO)
+                    .contains(filtro)) {
+                throw new BusinessException("Resultado no válido: " + filtro
+                        + ". Usa AUTENTICA, INACTIVO o NO_ENCONTRADO");
+            }
+
+            scans = scanLogRepository.findTop200ByResultadoOrderByFechaDescIdDesc(filtro);
+        }
+
+        return scans.stream().map(this::mapScan).toList();
+    }
+
+    @Override
+    public List<QrScanLogResponse> getScanLogsByQrToken(Long qrTokenId) {
+        if (!qrTokenRepository.existsById(qrTokenId)) {
+            throw new ResourceNotFoundException("QR no encontrado");
+        }
+
+        return scanLogRepository.findByQrTokenIdOrderByFechaDescIdDesc(qrTokenId)
+                .stream()
+                .map(this::mapScan)
+                .toList();
+    }
+
+    private QrScanLogResponse mapScan(QrScanLog scan) {
+        return new QrScanLogResponse(
+                scan.getId(),
+                scan.getQrTokenId(),
+                scan.getGarmentUnitId(),
+                scan.getTokenConsultado(),
+                scan.getResultado(),
+                scan.getFecha()
+        );
     }
 
     private String generateUniqueToken(Long garmentUnitId) {

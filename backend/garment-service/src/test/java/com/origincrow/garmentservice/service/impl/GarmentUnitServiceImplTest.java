@@ -21,6 +21,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -324,6 +325,105 @@ class GarmentUnitServiceImplTest {
 
         assertThatThrownBy(() -> garmentUnitService.releaseSale(2L, "TIENDA_FISICA"))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("Reservar para la tienda online: DISPONIBLE en bodega pasa a RESERVADA")
+    void reserveShouldReserveAvailableGarmentInWarehouse() {
+        GarmentUnit available = availableIn("BODEGA");
+        GarmentUnit reserved = availableIn("BODEGA");
+        reserved.setEstadoComercial("RESERVADA");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(available), Optional.of(reserved));
+        when(garmentUnitRepository.changeCommercialStateIf(eq(1L), eq("DISPONIBLE"), eq("RESERVADA"),
+                eq(List.of("BODEGA", "VENTA_ONLINE")), any(LocalDateTime.class))).thenReturn(1);
+
+        GarmentUnitResponse response = garmentUnitService.reserve(1L);
+
+        assertThat(response.getEstadoComercial()).isEqualTo("RESERVADA");
+        assertThat(response.getProductId()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Reservar explica el motivo cuando la prenda no se puede reservar")
+    void reserveShouldExplainWhyItFails() {
+        when(garmentUnitRepository.changeCommercialStateIf(any(), any(), any(), anyList(), any(LocalDateTime.class)))
+                .thenReturn(0);
+
+        GarmentUnit alreadyReserved = availableIn("BODEGA");
+        alreadyReserved.setEstadoComercial("RESERVADA");
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(alreadyReserved));
+        assertThatThrownBy(() -> garmentUnitService.reserve(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ya está reservada");
+
+        GarmentUnit sold = availableIn("CLIENTE");
+        sold.setEstadoComercial("VENDIDA");
+        when(garmentUnitRepository.findById(2L)).thenReturn(Optional.of(sold));
+        assertThatThrownBy(() -> garmentUnitService.reserve(2L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ya fue vendida");
+
+        GarmentUnit inStore = availableIn("TIENDA_FISICA");
+        when(garmentUnitRepository.findById(3L)).thenReturn(Optional.of(inStore));
+        assertThatThrownBy(() -> garmentUnitService.reserve(3L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("BODEGA o VENTA_ONLINE");
+
+        GarmentUnit notAvailable = buildGarmentUnit();
+        when(garmentUnitRepository.findById(4L)).thenReturn(Optional.of(notAvailable));
+        assertThatThrownBy(() -> garmentUnitService.reserve(4L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("NO_DISPONIBLE");
+
+        when(garmentUnitRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> garmentUnitService.reserve(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("Confirmar una reserva deja la prenda VENDIDA y liberarla la deja DISPONIBLE")
+    void confirmAndReleaseReservation() {
+        GarmentUnit reserved = availableIn("BODEGA");
+        reserved.setEstadoComercial("RESERVADA");
+        GarmentUnit sold = availableIn("BODEGA");
+        sold.setEstadoComercial("VENDIDA");
+        GarmentUnit available = availableIn("BODEGA");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(reserved), Optional.of(sold));
+        when(garmentUnitRepository.changeCommercialStateIf(eq(1L), eq("RESERVADA"), eq("VENDIDA"),
+                anyCollection(), any(LocalDateTime.class))).thenReturn(1);
+        assertThat(garmentUnitService.confirmReservation(1L).getEstadoComercial()).isEqualTo("VENDIDA");
+
+        when(garmentUnitRepository.findById(2L)).thenReturn(Optional.of(reserved), Optional.of(available));
+        when(garmentUnitRepository.changeCommercialStateIf(eq(2L), eq("RESERVADA"), eq("DISPONIBLE"),
+                anyCollection(), any(LocalDateTime.class))).thenReturn(1);
+        assertThat(garmentUnitService.releaseReservation(2L).getEstadoComercial()).isEqualTo("DISPONIBLE");
+    }
+
+    @Test
+    @DisplayName("No confirma ni libera una prenda que no está reservada")
+    void confirmShouldFailWhenNotReserved() {
+        GarmentUnit available = availableIn("BODEGA");
+
+        when(garmentUnitRepository.findById(1L)).thenReturn(Optional.of(available));
+        when(garmentUnitRepository.changeCommercialStateIf(eq(1L), eq("RESERVADA"), any(),
+                anyCollection(), any(LocalDateTime.class))).thenReturn(0);
+
+        assertThatThrownBy(() -> garmentUnitService.confirmReservation(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("no está reservada");
+        assertThatThrownBy(() -> garmentUnitService.releaseReservation(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("no está reservada");
+    }
+
+    private GarmentUnit availableIn(String ubicacion) {
+        GarmentUnit garmentUnit = buildGarmentUnit();
+        garmentUnit.setEstadoProduccion("APROBADA");
+        garmentUnit.setEstadoComercial("DISPONIBLE");
+        garmentUnit.setUbicacionActual(ubicacion);
+        return garmentUnit;
     }
 
     private GarmentUnitRequest buildRequest() {

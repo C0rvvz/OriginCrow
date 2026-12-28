@@ -8,6 +8,7 @@ import java.util.Set;
  * Producción: CREADA -> EN_PRODUCCION -> EN_CALIDAD -> APROBADA | RECHAZADA
  *             (RECHAZADA vuelve a EN_PRODUCCION para corregirse)
  * Comercial:  NO_DISPONIBLE <-> DISPONIBLE -> VENDIDA -> ENTREGADA
+ *             DISPONIBLE -> RESERVADA (pedido online) -> VENDIDA | DISPONIBLE
  */
 public final class GarmentStates {
 

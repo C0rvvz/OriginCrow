@@ -23,6 +23,9 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class GarmentUnitServiceImpl implements GarmentUnitService {
 
+    /** Ubicaciones desde las que se puede vender (y reservar) una prenda en la tienda online. */
+    private static final List<String> ONLINE_LOCATIONS = List.of(GarmentStates.BODEGA, GarmentStates.VENTA_ONLINE);
+
     private final GarmentUnitRepository garmentUnitRepository;
 
     @Override
@@ -211,13 +214,93 @@ public class GarmentUnitServiceImpl implements GarmentUnitService {
         return mapToResponse(garmentUnitRepository.save(garmentUnit));
     }
 
+    @Override
+    @Transactional
+    public GarmentUnitResponse reserve(Long id) {
+
+        GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+
+        int updated = garmentUnitRepository.changeCommercialStateIf(
+                id,
+                GarmentStates.DISPONIBLE,
+                GarmentStates.RESERVADA,
+                ONLINE_LOCATIONS,
+                LocalDateTime.now(ZoneId.systemDefault())
+        );
+
+        if (updated == 0) {
+            throw new BusinessException(explainWhyNotReservable(garmentUnit));
+        }
+
+        return reload(id);
+    }
+
+    @Override
+    @Transactional
+    public GarmentUnitResponse confirmReservation(Long id) {
+        return changeReservedGarment(id, GarmentStates.VENDIDA);
+    }
+
+    @Override
+    @Transactional
+    public GarmentUnitResponse releaseReservation(Long id) {
+        return changeReservedGarment(id, GarmentStates.DISPONIBLE);
+    }
+
+    private GarmentUnitResponse changeReservedGarment(Long id, String nuevoEstado) {
+
+        GarmentUnit garmentUnit = garmentUnitRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+
+        int updated = garmentUnitRepository.changeCommercialStateIf(
+                id,
+                GarmentStates.RESERVADA,
+                nuevoEstado,
+                GarmentStates.LOCATIONS,
+                LocalDateTime.now(ZoneId.systemDefault())
+        );
+
+        if (updated == 0) {
+            throw new BusinessException("La prenda no está reservada (estado: "
+                    + garmentUnit.getEstadoComercial() + ")");
+        }
+
+        return reload(id);
+    }
+
+    private GarmentUnitResponse reload(Long id) {
+        return garmentUnitRepository.findById(id)
+                .map(this::mapToResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Prenda no encontrada"));
+    }
+
+    private String explainWhyNotReservable(GarmentUnit garmentUnit) {
+        String estado = garmentUnit.getEstadoComercial();
+
+        if (GarmentStates.RESERVADA.equals(estado)) {
+            return "La prenda ya está reservada en otro pedido";
+        }
+
+        if (GarmentStates.SOLD_STATES.contains(estado)) {
+            return "La prenda ya fue vendida";
+        }
+
+        if (!GarmentStates.DISPONIBLE.equals(estado)) {
+            return "La prenda no está disponible para la venta (estado: " + estado + ")";
+        }
+
+        return "La prenda está en " + garmentUnit.getUbicacionActual()
+                + "; la tienda online solo vende prendas en BODEGA o VENTA_ONLINE";
+    }
+
     private List<String> allowedLocationsForChannel(String canal) {
         if (GarmentStates.CANAL_TIENDA_FISICA.equals(canal)) {
             return List.of(GarmentStates.TIENDA_FISICA);
         }
 
         if (GarmentStates.CANAL_ONLINE.equals(canal)) {
-            return List.of(GarmentStates.BODEGA, GarmentStates.VENTA_ONLINE);
+            return ONLINE_LOCATIONS;
         }
 
         throw new BusinessException("Canal de venta no válido: " + canal);

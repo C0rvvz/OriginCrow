@@ -91,4 +91,16 @@ class GarmentStateRulesTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("ubicación");
     }
+
+    @Test
+    @DisplayName("Una prenda reservada por un pedido online no se cambia a mano")
+    void reservedGarmentIsLocked() {
+        assertThatThrownBy(() -> resolve("APROBADA", "RESERVADA", "BODEGA", null, "DISPONIBLE", null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("reservada por un pedido online");
+        assertThatThrownBy(() -> resolve("APROBADA", "RESERVADA", "BODEGA", null, null, "TIENDA_FISICA"))
+                .isInstanceOf(BusinessException.class);
+        assertThat(resolve("APROBADA", "RESERVADA", "BODEGA", null, null, null))
+                .isEqualTo(new GarmentStateRules.Target("APROBADA", "RESERVADA", "BODEGA"));
+    }
 }

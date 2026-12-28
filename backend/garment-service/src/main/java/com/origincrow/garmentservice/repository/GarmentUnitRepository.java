@@ -47,4 +47,26 @@ public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long> 
             @Param("ubicacionesPermitidas") Collection<String> ubicacionesPermitidas,
             @Param("fecha") LocalDateTime fecha
     );
+
+    /**
+     * Cambia el estado comercial solo si la prenda sigue en el estado esperado y en una
+     * ubicación permitida. Igual que markAsSoldIfAvailable, es un único UPDATE: si dos
+     * pedidos intentan reservar la misma prenda a la vez, solo uno lo logra.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update GarmentUnit g
+               set g.estadoComercial = :estadoNuevo,
+                   g.fechaActualizacion = :fecha
+             where g.id = :id
+               and g.estadoComercial = :estadoActual
+               and g.ubicacionActual in :ubicacionesPermitidas
+            """)
+    int changeCommercialStateIf(
+            @Param("id") Long id,
+            @Param("estadoActual") String estadoActual,
+            @Param("estadoNuevo") String estadoNuevo,
+            @Param("ubicacionesPermitidas") Collection<String> ubicacionesPermitidas,
+            @Param("fecha") LocalDateTime fecha
+    );
 }

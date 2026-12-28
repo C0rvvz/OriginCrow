@@ -116,10 +116,15 @@ services:
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
       GARMENT_SERVICE_URL: http://garment-service:8083
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      # Minutos que se guardan las prendas de un pedido online sin pagar
+      ORDER_RESERVATION_MINUTES: ${ORDER_RESERVATION_MINUTES:-30}
     depends_on:
       mysql:
         condition: service_healthy
       garment-service:
+        condition: service_started
+      catalog-service:
         condition: service_started
 
   report-service:

@@ -60,6 +60,17 @@ public final class GarmentStateRules {
         requireKnown(newComercial, GarmentStates.COMMERCIAL_STATES, "estado comercial");
         requireKnown(newUbicacion, GarmentStates.LOCATIONS, "ubicación");
 
+        if (RESERVADA.equals(currentComercial)) {
+            boolean unchanged = Objects.equals(newProduccion, currentProduccion)
+                    && Objects.equals(newComercial, currentComercial)
+                    && Objects.equals(newUbicacion, currentUbicacion);
+            if (!unchanged) {
+                throw new BusinessException("La prenda está reservada por un pedido online; "
+                        + "espere a que se pague o se libere la reserva");
+            }
+            return new Target(currentProduccion, currentComercial, currentUbicacion);
+        }
+
         if (GarmentStates.SOLD_STATES.contains(currentComercial)) {
             return resolveSoldGarment(currentProduccion, currentComercial, currentUbicacion,
                     newProduccion, newComercial, newUbicacion);

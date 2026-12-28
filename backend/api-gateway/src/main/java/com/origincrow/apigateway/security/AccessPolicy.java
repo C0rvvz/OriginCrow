@@ -9,6 +9,7 @@ import java.util.Set;
 
 import static com.origincrow.apigateway.security.Roles.ADMINISTRADOR;
 import static com.origincrow.apigateway.security.Roles.CALIDAD;
+import static com.origincrow.apigateway.security.Roles.CLIENTE;
 import static com.origincrow.apigateway.security.Roles.PRODUCCION;
 import static com.origincrow.apigateway.security.Roles.STAFF;
 import static com.origincrow.apigateway.security.Roles.TIENDA_FISICA;
@@ -38,6 +39,9 @@ public class AccessPolicy {
     private static final Set<String> ADMIN_CALIDAD = Set.of(ADMINISTRADOR, CALIDAD);
     private static final Set<String> PRODUCCION_LECTURA = Set.of(ADMINISTRADOR, PRODUCCION, CALIDAD);
     private static final Set<String> MOVIMIENTOS = Set.of(ADMINISTRADOR, PRODUCCION, TIENDA_FISICA);
+    private static final Set<String> CLIENTES = Set.of(CLIENTE);
+    /** Quienes pueden ver o cancelar un pedido; sales-service además exige que el cliente sea el dueño. */
+    private static final Set<String> PEDIDOS = Set.of(CLIENTE, ADMINISTRADOR, TIENDA_FISICA);
 
     private final List<AccessRule> rules = List.of(
             // ---------- Autenticación ----------
@@ -89,6 +93,19 @@ public class AccessPolicy {
             // ---------- Ventas ----------
             AccessRule.rolesOrOwner("/api/sales/customer/{customerId}", "customerId", ADMIN_TIENDA, GET),
             AccessRule.roles("/api/sales/**", ADMIN_TIENDA, GET, POST),
+
+            // ---------- Tienda online: pedidos (Parte 3) ----------
+            // El orden importa: /my va antes que /{id}.
+            AccessRule.roles("/api/orders", CLIENTES, POST),
+            AccessRule.roles("/api/orders/my", CLIENTES, GET),
+            AccessRule.roles("/api/orders/{id}/pay", CLIENTES, POST),
+            AccessRule.roles("/api/orders/{id}/cancel", PEDIDOS, POST),
+            AccessRule.roles("/api/orders/{id}/status", ADMIN_TIENDA, PATCH),
+            AccessRule.roles("/api/orders/{id}", PEDIDOS, GET),
+            AccessRule.roles("/api/orders", ADMIN_TIENDA, GET),
+
+            // ---------- Historial de escaneos de QR (detección de copias) ----------
+            AccessRule.roles("/api/qr-scans", STAFF, GET),
 
             // ---------- Reportes ----------
             AccessRule.rolesOrOwner("/api/reports/customer-profile/{customerId}", "customerId", ADMIN, GET),

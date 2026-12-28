@@ -22,6 +22,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import com.origincrow.qrservice.entity.QrScanLog;
+import com.origincrow.qrservice.repository.QrScanLogRepository;
+import com.origincrow.qrservice.service.scan.QrScanRecorder;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,6 +45,12 @@ class QrTokenServiceImplTest {
 
     @Mock
     private CatalogClient catalogClient;
+
+    @Mock
+    private QrScanRecorder scanRecorder;
+
+    @Mock
+    private QrScanLogRepository scanLogRepository;
 
     @InjectMocks
     private QrTokenServiceImpl qrTokenService;
@@ -384,5 +393,54 @@ class QrTokenServiceImplTest {
                 1L,
                 "Colección HU14"
         );
+    }
+
+    @Test
+    @DisplayName("Cada escaneo público queda en el historial con su resultado")
+    void publicScansAreRecorded() {
+        QrToken active = new QrToken(1L, 5L, "OC-2026-0005-AAAA", "url", "ACTIVO", LocalDateTime.now(), null, 2);
+        QrToken inactive = new QrToken(2L, 6L, "OC-2026-0006-BBBB", "url", "INACTIVO", LocalDateTime.now(), null, 0);
+
+        when(qrTokenRepository.findByToken("OC-2026-0005-AAAA")).thenReturn(Optional.of(active));
+        when(qrTokenRepository.findByToken("OC-2026-0006-BBBB")).thenReturn(Optional.of(inactive));
+        when(qrTokenRepository.findByToken("FALSO-123")).thenReturn(Optional.empty());
+        when(qrTokenRepository.save(any(QrToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(qrTokenService.scanQrToken("OC-2026-0005-AAAA").getCantidadEscaneos()).isEqualTo(3);
+        verify(scanRecorder).record("OC-2026-0005-AAAA", active, QrScanRecorder.AUTENTICA);
+
+        assertThatThrownBy(() -> qrTokenService.scanQrToken("OC-2026-0006-BBBB"))
+                .isInstanceOf(BusinessException.class);
+        verify(scanRecorder).record("OC-2026-0006-BBBB", inactive, QrScanRecorder.INACTIVO);
+
+        assertThatThrownBy(() -> qrTokenService.getPublicAuthenticity("FALSO-123"))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(scanRecorder).record("FALSO-123", null, QrScanRecorder.NO_ENCONTRADO);
+    }
+
+    @Test
+    @DisplayName("Consulta el historial de escaneos con filtro por resultado o por QR")
+    void readsScanHistory() {
+        QrScanLog scan = new QrScanLog();
+        scan.setId(9L);
+        scan.setTokenConsultado("FALSO-123");
+        scan.setResultado("NO_ENCONTRADO");
+        scan.setFecha(LocalDateTime.now());
+
+        when(scanLogRepository.findTop200ByResultadoOrderByFechaDescIdDesc("NO_ENCONTRADO")).thenReturn(List.of(scan));
+        when(scanLogRepository.findTop200ByOrderByFechaDescIdDesc()).thenReturn(List.of(scan));
+        when(qrTokenRepository.existsById(1L)).thenReturn(true);
+        when(qrTokenRepository.existsById(99L)).thenReturn(false);
+        when(scanLogRepository.findByQrTokenIdOrderByFechaDescIdDesc(1L)).thenReturn(List.of());
+
+        assertThat(qrTokenService.getScanLogs("no_encontrado")).extracting("tokenConsultado").containsExactly("FALSO-123");
+        assertThat(qrTokenService.getScanLogs(null)).hasSize(1);
+        assertThat(qrTokenService.getScanLogsByQrToken(1L)).isEmpty();
+
+        assertThatThrownBy(() -> qrTokenService.getScanLogs("RARO"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Resultado no válido");
+        assertThatThrownBy(() -> qrTokenService.getScanLogsByQrToken(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }
