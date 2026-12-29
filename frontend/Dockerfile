@@ -6,6 +6,9 @@ ARG BASE=nginx:1.27-alpine
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+# Cypress (pruebas de punta a punta) baja un programa de ~250 MB que la tienda no necesita para compilarse:
+# aquí no se descarga, así la construcción es más rápida y no falla con una conexión lenta.
+ENV CYPRESS_INSTALL_BINARY=0
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build

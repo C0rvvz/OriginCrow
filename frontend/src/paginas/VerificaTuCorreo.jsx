@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { zonaSegura, sinAutocorregir } from "../lib/sinCopiar";
 import { Link, useLocation } from "react-router-dom";
 import Marco, { Mensaje } from "../componentes/Marco";
 import CampoClave from "../componentes/CampoClave";
@@ -100,7 +101,7 @@ export default function VerificaTuCorreo() {
   if (!correo) {
     return (
       <Marco>
-        <section className="verifica wrap">
+        <section className="verifica wrap" {...zonaSegura}>
           <div className="verifica-tarjeta">
             <SobreCorreo />
             <h1>Verifica tu correo</h1>
@@ -114,7 +115,7 @@ export default function VerificaTuCorreo() {
 
   return (
     <Marco>
-      <section className="verifica wrap">
+      <section className="verifica wrap" {...zonaSegura}>
         <div className="verifica-tarjeta">
           <h1>Verifica tu correo</h1>
           <p className="verifica-texto">Para terminar de crear tu cuenta, confírmala con el enlace que enviamos a <b className="verifica-correo">{correo}</b></p>
@@ -165,7 +166,7 @@ export default function VerificaTuCorreo() {
               <p>¿Te equivocaste al escribirlo? Pon el correo correcto y la contraseña que elegiste.</p>
               <div className={"campo" + (errCambio.nuevo ? " con-error" : "")}>
                 <label htmlFor="correoNuevo">Correo correcto</label>
-                <input id="correoNuevo" type="email" autoComplete="email" value={cambio.nuevo}
+                <input {...sinAutocorregir} id="correoNuevo" type="email" autoComplete="email" value={cambio.nuevo}
                   onChange={(e) => { setCambio((c) => ({ ...c, nuevo: e.target.value })); setErrCambio((x) => ({ ...x, nuevo: undefined })); }}
                   aria-invalid={!!errCambio.nuevo} aria-describedby="e-correoNuevo" />
                 <small id="e-correoNuevo">{errCambio.nuevo}</small>

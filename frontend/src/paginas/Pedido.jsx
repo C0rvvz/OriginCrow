@@ -30,6 +30,15 @@ function Cuenta({ segundos, alTerminar }) {
   );
 }
 
+/* íconos genéricos de cada medio de pago (sin logos de marcas) y una línea de ayuda */
+const ICONO_METODO = {
+  NEQUI: <><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>,
+  PSE: <><path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18" /></>,
+  TARJETA: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h4" /></>,
+  DAVIPLATA: <><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" /><rect x="4" y="7.5" width="16" height="11.5" rx="2.5" /><circle cx="16" cy="13.2" r="1.3" /></>,
+};
+const DETALLE_METODO = { NEQUI: "Desde tu celular", PSE: "Débito a tu banco", TARJETA: "Crédito o débito", DAVIPLATA: "Billetera digital" };
+
 export default function Pedido() {
   const { id } = useParams();
   const { sesion } = useSesion();
@@ -147,18 +156,31 @@ export default function Pedido() {
                   {METODOS_PAGO.map(([v, t]) => (
                     <label key={v} className={metodo === v ? "elegido" : ""}>
                       <input type="radio" name="metodo" value={v} checked={metodo === v} onChange={() => setMetodo(v)} />
-                      {t}
+                      <span className="met-ico" aria-hidden="true"><svg viewBox="0 0 24 24">{ICONO_METODO[v]}</svg></span>
+                      <b>{t}</b>
+                      <small>{DETALLE_METODO[v]}</small>
+                      <span className="met-chulo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span>
                     </label>
                   ))}
                 </div>
                 <fieldset className="sandbox">
                   <legend>Pago de prueba (no se cobra dinero)</legend>
                   <p>La pasarela real se conecta más adelante. Elige qué respondería:</p>
-                  <label><input type="radio" name="resultado" value="APROBADO" checked={resultado === "APROBADO"} onChange={() => setResultado("APROBADO")} /> Aprobado</label>
-                  <label><input type="radio" name="resultado" value="RECHAZADO" checked={resultado === "RECHAZADO"} onChange={() => setResultado("RECHAZADO")} /> Rechazado <small>(cancela el pedido)</small></label>
+                  <div className="sandbox-opciones">
+                    <label className="sb-op sb-ok">
+                      <input type="radio" name="resultado" value="APROBADO" checked={resultado === "APROBADO"} onChange={() => setResultado("APROBADO")} />
+                      <span className="sb-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span>
+                      <span className="sb-txt"><b>Aprobado</b><small>El pedido queda pagado y las prendas a tu nombre.</small></span>
+                    </label>
+                    <label className="sb-op sb-no">
+                      <input type="radio" name="resultado" value="RECHAZADO" checked={resultado === "RECHAZADO"} onChange={() => setResultado("RECHAZADO")} />
+                      <span className="sb-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17" /></svg></span>
+                      <span className="sb-txt"><b>Rechazado</b><small>El pago falla y el pedido se cancela.</small></span>
+                    </label>
+                  </div>
                 </fieldset>
                 <button className="btn negro ancho" disabled={!!accion}>{accion === "pagando" ? "PROCESANDO…" : `PAGAR ${pesos(pedido.total)}`}</button>
-                {!confirmar && <button type="button" className="btn-texto" onClick={() => setConfirmar(true)} disabled={!!accion}>Cancelar pedido</button>}
+                {!confirmar && <button type="button" className="btn linea peligro-linea ancho cancelar-pedido" onClick={() => setConfirmar(true)} disabled={!!accion}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>CANCELAR PEDIDO</button>}
                 {confirmar && (
                   <div className="confirmar" role="alertdialog" aria-label="Confirmar cancelación">
                     <p>¿Cancelar el pedido? Las prendas vuelven a la tienda y otra persona puede comprarlas.</p>
@@ -170,20 +192,7 @@ export default function Pedido() {
                 )}
               </form>
             )}
-            {!pendiente && (
-              <div className="tarjeta-form envio-info">
-                <h2>Envío</h2>
-                <p><b>{pedido.nombreDestinatario}</b><br />{pedido.direccionEnvio}, {pedido.ciudad}<br />{pedido.telefono}</p>
-                {pedido.numeroGuia && <p>Guía: <b>{pedido.numeroGuia}</b></p>}
-                {pedido.metodoPago && <p>Pago: {pedido.metodoPago}{pedido.referenciaPago ? ` · ${pedido.referenciaPago}` : ""}</p>}
-                {pedido.motivoCancelacion && <p className="motivo">{pedido.motivoCancelacion}</p>}
-                {pedido.estado === "PAGADO" && <p>Cuando te llegue, escanea el QR de cada prenda para vincularla a tu perfil.</p>}
-                <div className="fila-btns">
-                  <Link className="btn negro" to="/cuenta?ver=pedidos">MIS PEDIDOS</Link>
-                  <Link className="btn linea" to="/">SEGUIR COMPRANDO</Link>
-                </div>
-              </div>
-            )}
+            {!pendiente && <EstadoPedido pedido={pedido} />}
           </div>
           <aside className="resumen-pedido" aria-label="Prendas del pedido">
             <h2>PRENDAS <sup>{pedido.items.length}</sup></h2>
@@ -210,5 +219,81 @@ export default function Pedido() {
         </div>
       </section>
     </Marco>
+  );
+}
+
+/* ---------- Estado del pedido ya pagado o cancelado: aviso de color, seguimiento por pasos, entrega y pago ---------- */
+const PASOS = [["PENDIENTE_PAGO", "Pedido creado"], ["PAGADO", "Pagado"], ["ENVIADO", "Enviado"], ["ENTREGADO", "Entregado"]];
+const AVISO_ESTADO = {
+  PAGADO: { titulo: "¡Pago aprobado!", texto: "Estamos preparando tus prendas. Te avisamos cuando salgan.", clase: "ok" },
+  ENVIADO: { titulo: "Tu pedido va en camino", texto: "Ya salió de nuestra bodega.", clase: "info" },
+  ENTREGADO: { titulo: "Pedido entregado", texto: "Escanea el QR de cada prenda para vincularla a tu perfil.", clase: "ok" },
+  CANCELADO: { titulo: "Pedido cancelado", texto: "Las prendas volvieron a la tienda.", clase: "mal" },
+};
+const ICONOS = {
+  ok: <path d="m6 12.5 4 4 8-9" />,
+  info: <><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /></>,
+  mal: <path d="M7 7l10 10M17 7 7 17" />,
+};
+const nombreMetodo = (m) => (METODOS_PAGO.find(([v]) => v === m) || [m, m])[1];
+// el motivo que guarda el servidor dice "sandbox"; para el cliente es el pago de prueba
+const motivoLegible = (m) => (m || "").replace(/\s*\(sandbox\)/i, " (pago de prueba)");
+
+function EstadoPedido({ pedido }) {
+  const aviso = AVISO_ESTADO[pedido.estado] || { titulo: "Estado del pedido", texto: "", clase: "info" };
+  const cancelado = pedido.estado === "CANCELADO";
+  const actual = PASOS.findIndex(([e]) => e === pedido.estado);
+  const pasos = cancelado ? [["PENDIENTE_PAGO", "Pedido creado"], ["CANCELADO", "Cancelado"]] : PASOS;
+  return (
+    <div className="tarjeta-form envio-info">
+      <div className={"estado-aviso est-" + aviso.clase}>
+        <span className="estado-ico" aria-hidden="true"><svg viewBox="0 0 24 24">{ICONOS[aviso.clase]}</svg></span>
+        <div>
+          <b>{aviso.titulo}</b>
+          <p>{cancelado && pedido.motivoCancelacion ? motivoLegible(pedido.motivoCancelacion) + ". " + aviso.texto : aviso.texto}</p>
+        </div>
+      </div>
+
+      <ol className={"seguimiento" + (cancelado ? " cancelado" : "")} aria-label="Seguimiento del pedido">
+        {pasos.map(([e, nombre], i) => {
+          const hecho = cancelado ? true : i <= actual;
+          const es = cancelado ? i === 1 : i === actual;
+          return (
+            <li key={e} className={(hecho ? "hecho" : "") + (es ? " actual" : "")} aria-current={es ? "step" : undefined}>
+              <span className="punto" aria-hidden="true">{cancelado && i === 1 ? "✕" : hecho ? "✓" : i + 1}</span>
+              <span className="nombre">{nombre}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="envio-bloques">
+        <section className="envio-bloque">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>Entrega</h3>
+          <p className="quien">{pedido.nombreDestinatario}</p>
+          <p>{pedido.direccionEnvio}</p>
+          <p>{pedido.ciudad}</p>
+          <p className="tel">{pedido.telefono}</p>
+          {pedido.numeroGuia && <p className="guia">Guía <b>{pedido.numeroGuia}</b></p>}
+        </section>
+        {pedido.metodoPago && (
+          <section className="envio-bloque">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h4" /></svg>Pago</h3>
+            <p className="quien">{nombreMetodo(pedido.metodoPago)}</p>
+            {pedido.referenciaPago && <p className="ref">Ref. {pedido.referenciaPago}</p>}
+            <p className={"pago-estado est-" + aviso.clase}>{cancelado ? "No se cobró nada" : "Pago aprobado"}</p>
+          </section>
+        )}
+      </div>
+
+      {pedido.estado === "PAGADO" && (
+        <p className="consejo-qr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" /></svg>Cuando te llegue, escanea el QR de cada prenda para vincularla a tu perfil.</p>
+      )}
+
+      <div className="fila-btns">
+        <Link className="btn negro" to="/cuenta?ver=pedidos">MIS PEDIDOS</Link>
+        <Link className="btn linea" to="/">SEGUIR COMPRANDO</Link>
+      </div>
+    </div>
   );
 }

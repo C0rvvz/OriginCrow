@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { leerCarrito } from "../lib/carrito";
 import { useSesion } from "../contexto/SesionContext";
 import { EMPRESA, SIC_URL, falta } from "../lib/empresa";
@@ -8,6 +8,10 @@ import { EMPRESA, SIC_URL, falta } from "../lib/empresa";
 export function Cabecera() {
   const { usuario } = useSesion();
   const [enBolsa, setEnBolsa] = useState(() => leerCarrito().length);
+  const navegar = useNavigate();
+  useLocation(); // vuelve a pintar al cambiar de página, para saber si hay a dónde regresar
+  // React Router numera las páginas de esta visita: si es la primera, "Atrás" saldría del sitio y se oculta
+  const hayAtras = (window.history.state?.idx ?? 0) > 0;
 
   useEffect(() => {
     const actualizar = () => setEnBolsa(leerCarrito().length);
@@ -22,10 +26,18 @@ export function Cabecera() {
   return (
     <header className="cab-interna">
       <div className="wrap barra">
-        <Link className="volver-tienda" to="/" aria-label="Volver a la tienda">
-          <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
-          <span>TIENDA</span>
-        </Link>
+        <div className="cab-nav">
+          {hayAtras && (
+            <button type="button" className="volver-atras" onClick={() => navegar(-1)} aria-label="Volver a la página anterior">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+              <span>ATRÁS</span>
+            </button>
+          )}
+          <Link className="volver-tienda" to="/" aria-label="Ir a la tienda">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5c0 1.5 1.2 2.5 2.7 2.5S9.3 11 9.3 9.5c0 1.5 1.2 2.5 2.7 2.5s2.7-1 2.7-2.5c0 1.5 1.2 2.5 2.6 2.5S20 11 20 9.5M5.5 12v8h13v-8M10 20v-4.5h4V20" /></svg>
+            <span>TIENDA</span>
+          </Link>
+        </div>
         <Link className="logo" to="/" aria-label="Origin Crow, inicio">
           <span className="ave-logo"><img src="/img/cuervo-blanco.webp" alt="" width="35" height="38" /></span>
           <span className="palabra-logo"><img src="/img/letras-nuevo.webp" alt="" width="176" height="20" /></span>
@@ -86,13 +98,32 @@ export default function Marco({ children, oscuro = false }) {
   );
 }
 
-/** Mensaje de estado dentro de una página (ok, mal, aviso, info). */
+/* Mensajes con el mismo estilo de los avisos de la tienda: tarjeta blanca con borde y sombra negra, cuadro negro
+   con el ícono, título en mayúsculas resaltado con el color del tipo y el cuervo de fondo con sus detalles de color. */
+const CUERVO_MSJ = { ok: "exito", mal: "error", aviso: "alerta", info: "alerta" };
+const TITULO_MSJ = { ok: "Listo", mal: "Revisa esto", aviso: "Atención", info: "Para tener en cuenta" };
+const ICONO_MSJ = {
+  ok: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  mal: <path d="M6 6l12 12M18 6 6 18" />,
+  aviso: <path d="M12 5v9M12 18.5v.5" />,
+  info: <path d="M12 11v7M12 6.5v.5" />,
+};
+
+/** Mensaje de estado dentro de una página (ok, mal, aviso, info). Sin título usa uno corto según el tipo. */
 export function Mensaje({ tipo = "info", titulo, children }) {
   if (!titulo && !children) return null;
+  const cuervo = CUERVO_MSJ[tipo] || "alerta";
   return (
     <div className={"msj-caja msj-" + tipo} role={tipo === "mal" ? "alert" : "status"}>
-      {titulo && <b>{titulo}</b>}
-      {children && <p>{children}</p>}
+      <span className="msj-cuervo" aria-hidden="true">
+        <img src={`/img/cuervo/cuervo-${cuervo}.webp`} alt="" />
+        <img className="acento" src={`/img/cuervo/cuervo-${cuervo}-acento.webp`} alt="" />
+      </span>
+      <span className="msj-ico" aria-hidden="true"><svg viewBox="0 0 24 24">{ICONO_MSJ[tipo] || ICONO_MSJ.info}</svg></span>
+      <div className="msj-txt">
+        <b>{titulo || (children ? TITULO_MSJ[tipo] || TITULO_MSJ.info : "")}</b>
+        {children && <p>{children}</p>}
+      </div>
     </div>
   );
 }

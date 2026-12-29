@@ -66,8 +66,8 @@ $lineas = Escribir-VariableEnv $lineas 'PUBLIC_BASE_URL' $url
 $lineas = Escribir-VariableEnv $lineas 'QR_VERIFY_PATH' '/verificar/{token}'
 [System.IO.File]::WriteAllLines($archivoEnv, $lineas, (New-Object System.Text.UTF8Encoding($false)))
 
-Write-Host 'Actualizando los QR con la nueva dirección...' -ForegroundColor Cyan
-docker compose up -d qr-service | Out-Null
+Write-Host 'Actualizando los QR y los enlaces de los correos con la nueva dirección...' -ForegroundColor Cyan
+docker compose up -d qr-service auth-service | Out-Null
 
 Write-Host ''
 Write-Host "Tienda:  $url" -ForegroundColor Green
@@ -85,12 +85,16 @@ Write-Host 'Esperando a que la dirección esté lista en internet (hasta 3 minut
 Start-Sleep -Seconds 20
 $lista = $false
 for ($i = 0; $i -lt 16 -and -not $lista; $i++) {
-    try { Resolve-DnsName -Name $nombre -Server 8.8.8.8 -DnsOnly -ErrorAction Stop | Out-Null; $lista = $true }
-    catch { Start-Sleep -Seconds 10 }
+    foreach ($dns in '1.1.1.1', '8.8.8.8') {
+        if ($lista) { break }
+        try { Resolve-DnsName -Name $nombre -Server $dns -DnsOnly -ErrorAction Stop | Out-Null; $lista = $true } catch { }
+    }
+    if (-not $lista) { Start-Sleep -Seconds 10 }
 }
 if ($lista) {
     Write-Host 'Lista.' -ForegroundColor Green
     try { Start-Process $url } catch { }
 } else {
-    Write-Host 'La dirección aún no responde. Espera unos minutos y ábrela a mano.' -ForegroundColor Yellow
+    Write-Host "La dirección aún no responde. Espera unos minutos y ábrela a mano: $url" -ForegroundColor Yellow
+    Write-Host 'Si tienes una VPN encendida (también la del navegador), apágala mientras pruebas.' -ForegroundColor Yellow
 }

@@ -18,7 +18,7 @@ import Usuarios from "./paginas/Usuarios";
 import Reportes from "./paginas/Reportes";
 import Seguridad from "./paginas/Seguridad";
 import CierreInactividad from "../componentes/CierreInactividad";
-import { sinCopiar } from "../lib/sinCopiar";
+import { sinCopiar, zonaSegura, sinAutocorregir } from "../lib/sinCopiar";
 
 const I = {
   inicio: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
@@ -92,7 +92,7 @@ function Entrar() {
   };
 
   return (
-    <div className="entrar">
+    <div className="entrar" {...zonaSegura}>
       {paso === "robot" ? (
         <div className="entrar-robot">
           <div className="marca">
@@ -111,7 +111,7 @@ function Entrar() {
           <b>ORIGIN CROW</b>
           <small>PANEL DEL EQUIPO</small>
         </div>
-        <label className="campo"><span>Correo</span><input id="correo" type="email" autoComplete="username" value={datos.correo} onChange={(e) => setDatos({ ...datos, correo: e.target.value })} /></label>
+        <label className="campo"><span>Correo</span><input {...sinAutocorregir} id="correo" type="email" autoComplete="username" value={datos.correo} onChange={(e) => setDatos({ ...datos, correo: e.target.value })} /></label>
         <label className="campo"><span>Contraseña</span><input {...sinCopiar} id="password" type="password" autoComplete="current-password" value={datos.password} onChange={(e) => setDatos({ ...datos, password: e.target.value })} /></label>
         {!error && motivo === "inactividad" && <Msj tipo="aviso">Cerramos tu sesión por 2 minutos sin uso. Vuelve a entrar.</Msj>}
         {!error && motivo === "sesion" && <Msj tipo="aviso">Tu sesión se cerró porque se inició en otro dispositivo o la cerró un administrador.</Msj>}

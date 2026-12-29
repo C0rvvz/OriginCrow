@@ -9,6 +9,8 @@ import { rutaFoto } from "../api/tienda";
 import { pesos } from "../lib/formato";
 import { PasoRobot, useCaptchaActivo } from "../componentes/Captcha";
 import { direccionEnLinea } from "../lib/colombia";
+import SelectorCiudad from "../componentes/SelectorCiudad";
+import CampoDireccion from "../componentes/CampoDireccion";
 
 const porSlug = new Map(PRODUCTOS.map((p) => [p.id, p]));
 const TELEFONO_VALIDO = /^[0-9+\s-]{7,20}$/;
@@ -82,8 +84,8 @@ export default function Pagar() {
     const e = {};
     if (datos.nombreDestinatario.trim().length < 3) e.nombreDestinatario = "Escribe el nombre de quien recibe.";
     if (!TELEFONO_VALIDO.test(datos.telefono.trim())) e.telefono = "Escribe un celular válido, por ejemplo 300 123 4567.";
-    if (datos.direccionEnvio.trim().length < 6) e.direccionEnvio = "Escribe la dirección completa (calle, número, apartamento).";
-    if (datos.ciudad.trim().length < 3) e.ciudad = "Escribe la ciudad.";
+    if (datos.direccionEnvio.trim().length < 6) e.direccionEnvio = "Completa la dirección: tipo de vía, número, cruce y placa.";
+    if (datos.ciudad.trim().length < 3) e.ciudad = "Elige la ciudad o escríbela en \"Otra\".";
     setErrores(e);
     return Object.keys(e).length === 0;
   };
@@ -186,8 +188,14 @@ export default function Pagar() {
                   ["ciudad", "Ciudad", "address-level2", "text"],
                 ].map(([campo, etiqueta, auto, tipo]) => (
                   <div key={campo} className={"campo" + (errores[campo] ? " con-error" : "")}>
-                    <label htmlFor={campo}>{etiqueta}</label>
-                    <input id={campo} type={tipo} autoComplete={auto} value={datos[campo]} onChange={cambiar(campo)} aria-invalid={!!errores[campo]} aria-describedby={"e-" + campo} />
+                    <label htmlFor={campo} id={campo + "-et"}>{etiqueta}</label>
+                    {campo === "ciudad" ? (
+                      <SelectorCiudad id={campo} value={datos.ciudad} onChange={(v) => cambiar("ciudad")({ target: { value: v } })} invalido={!!errores.ciudad} describedBy={"e-" + campo} />
+                    ) : campo === "direccionEnvio" ? (
+                      <CampoDireccion id={campo} value={datos.direccionEnvio} onChange={(v) => cambiar("direccionEnvio")({ target: { value: v } })} invalido={!!errores.direccionEnvio} describedBy={"e-" + campo} />
+                    ) : (
+                      <input id={campo} type={tipo} autoComplete={auto} value={datos[campo]} onChange={cambiar(campo)} aria-invalid={!!errores[campo]} aria-describedby={"e-" + campo} />
+                    )}
                     <small id={"e-" + campo}>{errores[campo]}</small>
                   </div>
                 ))}
@@ -211,7 +219,7 @@ export default function Pagar() {
                   <div>
                     <b>{l.nombre}</b>
                     <small>Talla {l.talla}{l.edicion ? ` · Pieza N.º ${String(l.edicion).padStart(2, "0")}` : ""}</small>
-                    <button type="button" className="quitar" onClick={() => quitar(l.clave)}>Quitar</button>
+                    <button type="button" className="quitar" onClick={() => quitar(l.clave)} aria-label={`Quitar ${l.nombre} de la bolsa`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>Quitar</button>
                   </div>
                   <span>{pesos(l.precio)}</span>
                 </li>

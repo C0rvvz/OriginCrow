@@ -10,3 +10,20 @@ export const sinCopiar = {
   onContextMenu: bloquear,
   className: "sin-copiar",
 };
+
+/* Pantallas de acceso completas (iniciar sesión, crear cuenta, recuperar, verificar correo,
+ * panel del equipo): nada se puede copiar, cortar, pegar, arrastrar ni soltar, sin menú
+ * contextual, sin seleccionar textos y sin que el traductor del navegador reescriba el formulario. */
+export const zonaSegura = {
+  onCopy: bloquear,
+  onCut: bloquear,
+  onPaste: bloquear,
+  onDrop: bloquear,
+  onDragStart: bloquear,
+  onContextMenu: bloquear,
+  translate: "no",
+  "data-zona-segura": "",
+};
+
+/* Correo y nombre: sin autocorrector ni mayúscula automática que cambien lo que se escribe. */
+export const sinAutocorregir = { spellCheck: false, autoCorrect: "off", autoCapitalize: "none" };

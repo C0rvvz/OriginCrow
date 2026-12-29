@@ -6,6 +6,7 @@ import com.origincrow.authservice.exception.BusinessException;
 import com.origincrow.authservice.exception.InvalidCredentialsException;
 import com.origincrow.authservice.repository.AppUserRepository;
 import com.origincrow.authservice.repository.PasswordResetTokenRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -32,15 +33,39 @@ public class PasswordService {
     private final PasswordResetTokenRepository tokens;
     private final CorreoService correo;
     private final String urlPublica;
+    /** Tiempo mínimo de respuesta al pedir el enlace: exista o no la cuenta, se tarda lo mismo. */
+    private final long minimoRespuestaMs;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final SecureRandom azar = new SecureRandom();
 
     public PasswordService(AppUserRepository usuarios, PasswordResetTokenRepository tokens, CorreoService correo,
-                           @Value("${app.public-base-url:http://localhost:5173}") String urlPublica) {
+                           String urlPublica) {
+        this(usuarios, tokens, correo, urlPublica, 0);
+    }
+
+    @Autowired
+    public PasswordService(AppUserRepository usuarios, PasswordResetTokenRepository tokens, CorreoService correo,
+                           @Value("${app.public-base-url:http://localhost:5173}") String urlPublica,
+                           @Value("${app.password.forgot.min-ms:1200}") long minimoRespuestaMs) {
         this.usuarios = usuarios;
         this.tokens = tokens;
         this.correo = correo;
         this.urlPublica = urlPublica.replaceAll("/+$", "");
+        this.minimoRespuestaMs = Math.max(0, minimoRespuestaMs);
+    }
+
+    /**
+     * Completa el tiempo mínimo de respuesta desde {@code inicioNanos}. Así quien prueba correos
+     * no puede saber por la demora (enviar un correo tarda más) cuáles tienen cuenta.
+     */
+    public void igualarTiempo(long inicioNanos) {
+        long resta = minimoRespuestaMs - (System.nanoTime() - inicioNanos) / 1_000_000;
+        if (resta <= 0) return;
+        try {
+            Thread.sleep(resta);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**

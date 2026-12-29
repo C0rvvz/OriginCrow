@@ -143,7 +143,12 @@ public class AuthController {
     @PostMapping("/password/forgot")
     public ResponseEntity<Map<String, Object>> olvide(@Valid @RequestBody OlvideRequest request, HttpServletRequest http) {
         captcha.validar(request.getCaptcha(), SeguridadService.ipDe(http));
-        passwordService.solicitar(request.getCorreo());
+        long inicio = System.nanoTime();
+        try {
+            passwordService.solicitar(request.getCorreo());
+        } finally {
+            passwordService.igualarTiempo(inicio);
+        }
         seguridad.registrar("RECUPERAR_PEDIDO", request.getCorreo(), http, null);
         return ResponseEntity.ok(Map.of(KEY_MENSAJE, "Si el correo tiene cuenta, te enviamos un enlace para crear una contraseña nueva.", KEY_ESTADO, ESTADO_OK));
     }

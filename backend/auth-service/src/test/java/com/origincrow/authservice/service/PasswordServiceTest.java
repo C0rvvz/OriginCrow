@@ -108,6 +108,25 @@ class PasswordServiceTest {
         assertTrue(new BCryptPasswordEncoder().matches("clave-nueva-1", user.getPasswordHash()));
     }
 
+    @Test
+    @DisplayName("Pedir el enlace tarda lo mismo exista o no la cuenta")
+    void tiempoParejo() {
+        PasswordService conMinimo = new PasswordService(usuarios, tokens, correo, "https://tienda.ejemplo.com", 250);
+        when(usuarios.findByCorreo("nadie@correo.com")).thenReturn(Optional.empty());
+        long inicio = System.nanoTime();
+        conMinimo.solicitar("nadie@correo.com");
+        conMinimo.igualarTiempo(inicio);
+        long ms = (System.nanoTime() - inicio) / 1_000_000;
+        assertTrue(ms >= 245, "respondió en " + ms + " ms");
+        verifyNoInteractions(correo);
+
+        // si ya pasó el mínimo, no espera más
+        long otro = System.nanoTime() - 400_000_000L;
+        long antes = System.nanoTime();
+        conMinimo.igualarTiempo(otro);
+        assertTrue((System.nanoTime() - antes) / 1_000_000 < 50);
+    }
+
     private PasswordResetToken token(LocalDateTime expira, LocalDateTime usado) {
         PasswordResetToken t = new PasswordResetToken();
         t.setUser(user);

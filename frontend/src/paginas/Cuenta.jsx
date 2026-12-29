@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { zonaSegura, sinAutocorregir } from "../lib/sinCopiar";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Marco, { Mensaje } from "../componentes/Marco";
 import BotonesSociales from "../componentes/BotonesSociales";
@@ -7,10 +8,11 @@ import Captcha, { FALTA_CAPTCHA, PasoRobot, useCaptchaActivo } from "../componen
 import { esCaptcha, esSinVerificar, guardarPendiente } from "../lib/verificacion";
 import { useSesion } from "../contexto/SesionContext";
 import apiClient, { mensajeDeError } from "../api/apiClient";
+import EscanerQR from "../componentes/EscanerQR";
 import { fotoDe, productosPorId } from "../api/tienda";
 import { guardarSesion } from "../lib/sesion";
 import { ESTADOS_PEDIDO, fechaCorta, fechaHora, pesos } from "../lib/formato";
-import { AVISO_ELIMINADA, Direcciones, MisDatos, Privacidad, Sesiones, usePerfil } from "./cuenta/Perfil";
+import { AVISO_ELIMINADA, Actividad, Direcciones, MisDatos, Privacidad, Sesiones, usePerfil } from "./cuenta/Perfil";
 
 // límites fijos para que la validación no se vuelva lenta con textos raros (ReDoS)
 const CORREO_VALIDO = /^[^\s@]{1,64}@[^\s@.]{1,63}(\.[^\s@.]{1,63})+$/;
@@ -51,7 +53,7 @@ function Recuperar({ correoInicial, alVolver }) {
       <h2>Recuperar contraseña</h2>
       {listo ? (
         <>
-          <Mensaje tipo="ok" titulo="Revisa tu correo">Si {correo.trim()} tiene cuenta, te enviamos un enlace para crear una contraseña nueva. Sirve una sola vez durante 30 minutos. Mira también en spam o promociones.</Mensaje>
+          <Mensaje tipo="info" titulo="Solicitud recibida">Si {correo.trim()} tiene una cuenta en Origin Crow, en unos minutos te llega un enlace para crear una contraseña nueva (sirve una sola vez durante 30 minutos; mira también en spam o promociones). Si no te llega, revisa que el correo esté bien escrito. Por seguridad no decimos qué correos están registrados, así nadie puede averiguar quién tiene cuenta.</Mensaje>
           <button type="button" className="btn negro ancho" onClick={alVolver}>VOLVER A INICIAR SESIÓN</button>
         </>
       ) : (
@@ -59,7 +61,7 @@ function Recuperar({ correoInicial, alVolver }) {
           <p className="ayuda-form">Escribe el correo de tu cuenta y te enviamos un enlace para crear una contraseña nueva.</p>
           <div className={"campo" + (error ? " con-error" : "")}>
             <label htmlFor="correo-rec">Correo</label>
-            <input id="correo-rec" type="email" autoComplete="email" value={correo} onChange={(e) => { setCorreo(e.target.value); setError(""); }} aria-invalid={!!error} aria-describedby="e-correo-rec" autoFocus />
+            <input {...sinAutocorregir} id="correo-rec" type="email" autoComplete="email" value={correo} onChange={(e) => { setCorreo(e.target.value); setError(""); }} aria-invalid={!!error} aria-describedby="e-correo-rec" autoFocus />
             <small id="e-correo-rec">{error}</small>
           </div>
           <Captcha ref={refCaptcha} alCambiar={(c) => { setCaptcha(c); if (c.token) setErrCaptcha(""); }} error={errCaptcha} />
@@ -142,7 +144,7 @@ function Acceso() {
   };
 
   return (
-    <section className="acceso wrap">
+    <section className="acceso wrap" {...zonaSegura}>
       <div className="acceso-texto">
         <p className="sobre">MI CUENTA</p>
         <h1 className="titulo">{modo === "registro" ? "Crea tu cuenta" : "Hola de nuevo"}</h1>
@@ -168,13 +170,13 @@ function Acceso() {
         {modo === "registro" && (
           <div className={"campo" + (errores.nombre ? " con-error" : "")}>
             <label htmlFor="nombre">Nombre</label>
-            <input id="nombre" autoComplete="name" value={datos.nombre} onChange={cambiar("nombre")} aria-invalid={!!errores.nombre} aria-describedby="e-nombre" />
+            <input {...sinAutocorregir} id="nombre" autoComplete="name" value={datos.nombre} onChange={cambiar("nombre")} aria-invalid={!!errores.nombre} aria-describedby="e-nombre" />
             <small id="e-nombre">{errores.nombre}</small>
           </div>
         )}
         <div className={"campo" + (errores.correo ? " con-error" : "")}>
           <label htmlFor="correo">Correo</label>
-          <input id="correo" type="email" autoComplete="email" value={datos.correo} onChange={cambiar("correo")} aria-invalid={!!errores.correo} aria-describedby="e-correo" />
+          <input {...sinAutocorregir} id="correo" type="email" autoComplete="email" value={datos.correo} onChange={cambiar("correo")} aria-invalid={!!errores.correo} aria-describedby="e-correo" />
           <small id="e-correo">{errores.correo}</small>
         </div>
         <CampoClave id="password" etiqueta="Contraseña" valor={datos.password} alCambiar={cambiar("password")}
@@ -219,7 +221,7 @@ function Pedidos({ productos }) {
   if (!pedidos.length) {
     return (
       <div className="vacio-cuenta">
-        <img src="/img/cuervo-negro.webp" alt="" width="60" height="64" />
+        <img className="vacio-pedido" src="/img/cuervo/cuervo-pedido.webp" alt="" width="124" height="143" />
         <b>Todavía no tienes pedidos</b>
         <p>Cuando compres, aquí ves en qué va cada uno.</p>
         <Link className="btn negro" to="/">VER LA TIENDA</Link>
@@ -258,6 +260,7 @@ function MisPrendas({ productos }) {
   const [error, setError] = useState("");
   const [codigo, setCodigo] = useState("");
   const [vinculo, setVinculo] = useState({ estado: "", texto: "" });
+  const [escanear, setEscanear] = useState(false);
 
   const cargar = () => apiClient.get("/api/my-garments")
     .then((r) => setPrendas(r.data || []))
@@ -265,9 +268,9 @@ function MisPrendas({ productos }) {
 
   useEffect(() => { cargar(); }, []);
 
-  const vincular = async (e) => {
-    e.preventDefault();
-    const token = codigo.trim().toUpperCase();
+  const vincular = async (e, leido) => {
+    e?.preventDefault();
+    const token = (leido || codigo).trim().toUpperCase();
     if (!/^[A-Z0-9-]{4,60}$/.test(token)) { setVinculo({ estado: "mal", texto: "Escribe el código tal como aparece debajo del QR." }); return; }
     setVinculo({ estado: "cargando", texto: "" });
     try {
@@ -283,18 +286,29 @@ function MisPrendas({ productos }) {
   return (
     <div className="mis-prendas">
       <form className="vincular-form" onSubmit={vincular}>
-        <label htmlFor="codigoVincular"><b>Vincula una prenda que compraste</b><span>Escribe el código que está debajo del QR de la etiqueta.</span></label>
-        <div>
-          <input id="codigoVincular" value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="OC-2026-0007-B04D" autoComplete="off" spellCheck="false" />
+        <div className="vincular-cab">
+          <b>Vincula una prenda que compraste</b>
+          <span>Escanea el QR de la etiqueta interior o escribe el código que está debajo.</span>
+        </div>
+        <button type="button" className="btn-escanear" onClick={() => setEscanear(true)} disabled={vinculo.estado === "cargando"}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" /></svg>
+          ESCANEAR QR
+        </button>
+        <p className="vincular-o"><span>o escribe el código</span></p>
+        <label htmlFor="codigoVincular" className="sr-only">Código de la prenda</label>
+        <div className="vincular-fila">
+          <input id="codigoVincular" translate="no" value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="OC-2026-0007-B04D" autoComplete="off" spellCheck="false" />
           <button className="btn negro" disabled={vinculo.estado === "cargando"}>{vinculo.estado === "cargando" ? "VINCULANDO…" : "VINCULAR"}</button>
         </div>
         {vinculo.texto && <Mensaje tipo={vinculo.estado === "ok" ? "ok" : "mal"}>{vinculo.texto}</Mensaje>}
+        <Link className="vincular-ayuda" to="/#verificar">¿Necesitas ayuda? Mira dónde está el QR y cómo funciona</Link>
       </form>
+      {escanear && <EscanerQR titulo="Escanea el QR de tu prenda" alCerrar={() => setEscanear(false)} alLeer={(t) => { setEscanear(false); setCodigo(t); vincular(null, t); }} />}
       {error && <Mensaje tipo="mal">{error}</Mensaje>}
       {!prendas && !error && <div className="cargando-lista" aria-busy="true"><i /><i /></div>}
       {prendas && !prendas.length && (
         <div className="vacio-cuenta">
-          <img src="/img/cuervo-negro.webp" alt="" width="60" height="64" />
+          <img className="vacio-ilus" src="/img/cuervo/cuervo-prendas.webp" alt="" width="160" height="130" />
           <b>Aún no tienes prendas vinculadas</b>
           <p>Cuando te llegue tu pedido, escanea el QR o escribe su código aquí arriba.</p>
         </div>
@@ -305,12 +319,18 @@ function MisPrendas({ productos }) {
             const prod = productos.get(g.productId);
             return (
               <li key={g.id}>
-                <Link to={`/verificar/${encodeURIComponent(g.token)}`} className="prenda-mia">
-                  <img src={fotoDe(g.productoSlug || prod?.slug, g.productoMedia || prod?.media)} alt="" loading="lazy" />
-                  <b>{g.productoNombre || "Prenda Origin Crow"}</b>
-                  <small>Pieza N.º {String(g.numeroEdicion ?? "").padStart(2, "0")} · Talla {g.talla}</small>
-                  <small>{g.coleccionNombre} · desde {fechaCorta(g.fechaVinculacion)}</small>
-                  <span className="sello-mia">A TU NOMBRE</span>
+                <Link to={`/verificar/${encodeURIComponent(g.token)}`} className="prenda-mia" aria-label={`${g.productoNombre || "Prenda Origin Crow"}, pieza ${g.numeroEdicion}, ver la ficha`}>
+                  <span className="pm-foto">
+                    <img src={fotoDe(g.productoSlug || prod?.slug, g.productoMedia || prod?.media)} alt="" loading="lazy" />
+                    <span className="sello-mia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>A TU NOMBRE</span>
+                    <span className="pm-num">N.º {String(g.numeroEdicion ?? "").padStart(2, "0")}</span>
+                  </span>
+                  <span className="pm-info">
+                    {g.coleccionNombre && <small className="pm-col">{g.coleccionNombre}</small>}
+                    <b>{g.productoNombre || "Prenda Origin Crow"}</b>
+                    <span className="pm-datos"><span>Talla {g.talla}</span><span>Tuya desde el {fechaCorta(g.fechaVinculacion)}</span></span>
+                    <span className="pm-pie"><code>{g.token}</code><span className="pm-ver">Ver ficha<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></span>
+                  </span>
                 </Link>
               </li>
             );
@@ -324,6 +344,16 @@ function MisPrendas({ productos }) {
 function Escaneos() {
   const [escaneos, setEscaneos] = useState(null);
   const [error, setError] = useState("");
+  const [escanear, setEscanear] = useState(false);
+  const navegar = useNavigate();
+  // escanear aquí abre la ficha de la prenda; con la sesión iniciada el escaneo queda en esta lista
+  const escaner = escanear && <EscanerQR titulo="Escanea una prenda Origin Crow" alCerrar={() => setEscanear(false)} alLeer={(t) => navegar(`/verificar/${encodeURIComponent(t)}`)} />;
+  const botonEscanear = (
+    <button type="button" className="btn negro btn-escanear-chico" onClick={() => setEscanear(true)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" /></svg>
+      ESCANEAR UN QR
+    </button>
+  );
 
   useEffect(() => {
     apiClient.get("/api/my-garments/scans")
@@ -338,13 +368,18 @@ function Escaneos() {
       <div className="vacio-cuenta">
         <img src="/img/cuervo-negro.webp" alt="" width="60" height="64" />
         <b>No has escaneado prendas con tu sesión</b>
-        <p>Cuando verifiques un QR con la sesión iniciada, queda aquí.</p>
-        <Link className="btn negro" to="/#verificar">VERIFICAR UNA PRENDA</Link>
+        <p>Escanea el QR de cualquier prenda Origin Crow para ver si es original; queda guardado aquí.</p>
+        {botonEscanear}
+        <Link className="vincular-ayuda claro" to="/#verificar">¿Cómo funciona la verificación?</Link>
+        {escaner}
       </div>
     );
   }
   const TEXTO = { AUTENTICA: "Auténtica", INACTIVO: "QR inactivo", NO_ENCONTRADO: "No encontrada" };
   return (
+    <>
+    <div className="escaneos-cab">{botonEscanear}<Link className="vincular-ayuda claro" to="/#verificar">¿Cómo funciona?</Link></div>
+    {escaner}
     <ul className="lista-escaneos">
       {escaneos.map((s) => (
         <li key={s.id}>
@@ -357,6 +392,7 @@ function Escaneos() {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -390,7 +426,7 @@ function CambiarClave() {
     }
   };
   return (
-    <form className="tarjeta-form cambiar-clave" onSubmit={enviar} noValidate>
+    <form className="tarjeta-form cambiar-clave" onSubmit={enviar} noValidate {...zonaSegura}>
       <h2>Cambiar contraseña</h2>
       <CampoClave id="clave-actual" etiqueta="Contraseña actual" valor={d.actual} alCambiar={cambiar("actual")} autoComplete="current-password" error={err.actual} />
       <CampoClave id="clave-nueva" etiqueta="Contraseña nueva" valor={d.nueva} alCambiar={cambiar("nueva")} autoComplete="new-password" error={err.nueva} ayuda="Mínimo 8 caracteres." />
@@ -448,10 +484,13 @@ function Panel() {
         {vista === "direcciones" && <Direcciones />}
         {vista === "seguridad" && (
           <div className="seguridad-cuenta">
-            {perfil && !perfil.claveLocal
-              ? <Mensaje tipo="info" titulo="Entras con Google o Facebook">Si quieres entrar también con contraseña, cierra sesión y usa «¿Olvidaste tu contraseña?» con tu correo.</Mensaje>
-              : <CambiarClave />}
-            <Sesiones />
+            <div className="seguridad-izq">
+              {perfil && !perfil.claveLocal
+                ? <Mensaje tipo="info" titulo="Entras con Google o Facebook">Si quieres entrar también con contraseña, cierra sesión y usa «¿Olvidaste tu contraseña?» con tu correo.</Mensaje>
+                : <CambiarClave />}
+              <Sesiones />
+            </div>
+            <Actividad />
           </div>
         )}
         {vista === "privacidad" && perfil && <Privacidad perfil={perfil} />}

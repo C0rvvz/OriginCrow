@@ -6,7 +6,9 @@ import CampoClave from "../../componentes/CampoClave";
 import apiClient, { mensajeDeError } from "../../api/apiClient";
 import { cerrarSesionLocal, guardarSesion } from "../../lib/sesion";
 import { fechaCorta, fechaHora } from "../../lib/formato";
-import { DEPARTAMENTOS, TALLAS_INFERIOR, TALLAS_SUPERIOR, TIPOS_DOCUMENTO } from "../../lib/colombia";
+import { DEPARTAMENTOS, TALLAS_GORRA, TALLAS_INFERIOR, TALLAS_SUPERIOR, TIPOS_DOCUMENTO } from "../../lib/colombia";
+import SelectorCiudad from "../../componentes/SelectorCiudad";
+import CampoDireccion from "../../componentes/CampoDireccion";
 
 const TELEFONO = /^\+?[0-9 ]{7,15}$/;
 export const AVISO_ELIMINADA = "oc-cuenta-eliminada";
@@ -35,11 +37,26 @@ export function usePerfil() {
 
 // ------------------------------------------------------------------ mis datos
 
+/** Fila de tallas como botones para tocar (uno a la vez); `pronto` la marca como próximamente. */
+function ChipsTalla({ etiqueta, opciones, valor, alElegir, pronto }) {
+  return (
+    <div className="chips-talla">
+      <p className="chips-et">{etiqueta}{pronto && <span className="pronto">PRÓXIMAMENTE</span>}</p>
+      <div className="chips" role="group" aria-label={etiqueta}>
+        {opciones.map(([v, t]) => (
+          <button type="button" key={v} aria-pressed={valor === v} onClick={() => alElegir(v)}>{t}</button>
+        ))}
+      </div>
+      {pronto && <small className="chips-nota">{pronto}</small>}
+    </div>
+  );
+}
+
 export function MisDatos({ perfil, alGuardar }) {
   const inicial = (p) => ({
     nombre: p.nombre || "", telefono: p.telefono || "", fechaNacimiento: p.fechaNacimiento || "",
     tipoDocumento: p.tipoDocumento || "", numeroDocumento: p.numeroDocumento || "",
-    tallaSuperior: p.tallaSuperior || "", tallaInferior: p.tallaInferior || "",
+    tallaSuperior: p.tallaSuperior || "", tallaInferior: p.tallaInferior || "", tallaGorra: p.tallaGorra || "",
     novedadesCorreo: !!p.novedadesCorreo, novedadesWhatsapp: !!p.novedadesWhatsapp,
   });
   const [d, setD] = useState(() => inicial(perfil));
@@ -54,6 +71,8 @@ export function MisDatos({ perfil, alGuardar }) {
     setErr((x) => ({ ...x, [k]: undefined }));
     setMsj(null);
   };
+  // tocar la talla elegida otra vez la quita
+  const talla = (k) => (v) => { setD((x) => ({ ...x, [k]: x[k] === v ? "" : v })); setMsj(null); };
 
   const enviar = async (e) => {
     e.preventDefault();
@@ -83,55 +102,65 @@ export function MisDatos({ perfil, alGuardar }) {
     <form className="tarjeta-form perfil-form" onSubmit={enviar} noValidate>
       <h2>Mis datos</h2>
       <p className="ayuda-form">Con estos datos llenamos más rápido tus pedidos. Solo tú y el equipo que despacha los ven.</p>
-      <div className="perfil-rejilla">
-        <Campo id="p-nombre" etiqueta="Nombre completo" error={err.nombre}>
-          <input id="p-nombre" autoComplete="name" value={d.nombre} onChange={cambiar("nombre")} maxLength={80} aria-invalid={!!err.nombre} aria-describedby="e-p-nombre" />
-        </Campo>
-        <Campo id="p-correo" etiqueta="Correo" ayuda="Para cambiarlo escríbenos: lo confirmamos antes por seguridad.">
-          <input id="p-correo" value={perfil.correo} readOnly aria-describedby="e-p-correo" />
-        </Campo>
-        <Campo id="p-tel" etiqueta="Celular" error={err.telefono} ayuda="Opcional. Para avisarte del envío.">
-          <input id="p-tel" type="tel" autoComplete="tel" inputMode="tel" value={d.telefono} onChange={cambiar("telefono")} maxLength={18} aria-invalid={!!err.telefono} aria-describedby="e-p-tel" />
-        </Campo>
-        <Campo id="p-nac" etiqueta="Fecha de nacimiento" error={err.fechaNacimiento} ayuda="Opcional.">
-          <input id="p-nac" type="date" autoComplete="bday" max={hoy} value={d.fechaNacimiento} onChange={cambiar("fechaNacimiento")} aria-invalid={!!err.fechaNacimiento} aria-describedby="e-p-nac" />
-        </Campo>
-        <Campo id="p-tipo" etiqueta="Tipo de documento" error={err.tipoDocumento} ayuda="Opcional, para la factura.">
-          <select id="p-tipo" value={d.tipoDocumento} onChange={cambiar("tipoDocumento")} aria-describedby="e-p-tipo">
-            <option value="">Sin documento</option>
-            {TIPOS_DOCUMENTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-          </select>
-        </Campo>
-        <Campo id="p-doc" etiqueta="Número de documento" error={err.numeroDocumento}>
-          <input id="p-doc" inputMode="numeric" value={d.numeroDocumento} onChange={cambiar("numeroDocumento")} maxLength={20} disabled={!d.tipoDocumento} aria-invalid={!!err.numeroDocumento} aria-describedby="e-p-doc" />
-        </Campo>
-      </div>
 
-      <h3 className="perfil-sub">Mis tallas</h3>
-      <p className="ayuda-form">Guárdalas para tenerlas a mano cuando compres.</p>
-      <div className="perfil-rejilla">
-        <Campo id="p-ts" etiqueta="Camisetas y buzos">
-          <select id="p-ts" value={d.tallaSuperior} onChange={cambiar("tallaSuperior")}>
-            <option value="">Sin elegir</option>
-            {TALLAS_SUPERIOR.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        </Campo>
-        <Campo id="p-ti" etiqueta="Pantalones">
-          <select id="p-ti" value={d.tallaInferior} onChange={cambiar("tallaInferior")}>
-            <option value="">Sin elegir</option>
-            {TALLAS_INFERIOR.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        </Campo>
-      </div>
+      <section className="datos-bloque">
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>Tus datos</h3>
+        <div className="perfil-rejilla">
+          <Campo id="p-nombre" etiqueta="Nombre completo" error={err.nombre}>
+            <input id="p-nombre" autoComplete="name" value={d.nombre} onChange={cambiar("nombre")} maxLength={80} aria-invalid={!!err.nombre} aria-describedby="e-p-nombre" />
+          </Campo>
+          <Campo id="p-correo" etiqueta="Correo" ayuda="Para cambiarlo escríbenos: lo confirmamos antes por seguridad.">
+            <span className="campo-bloqueado">
+              <input id="p-correo" value={perfil.correo} readOnly aria-describedby="e-p-correo" />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+            </span>
+          </Campo>
+          <Campo id="p-tel" etiqueta="Celular" error={err.telefono} ayuda="Opcional. Para avisarte del envío.">
+            <input id="p-tel" type="tel" autoComplete="tel" inputMode="tel" placeholder="300 123 4567" value={d.telefono} onChange={cambiar("telefono")} maxLength={18} aria-invalid={!!err.telefono} aria-describedby="e-p-tel" />
+          </Campo>
+          <Campo id="p-nac" etiqueta="Fecha de nacimiento" error={err.fechaNacimiento} ayuda="Opcional.">
+            <input id="p-nac" type="date" autoComplete="bday" max={hoy} value={d.fechaNacimiento} onChange={cambiar("fechaNacimiento")} aria-invalid={!!err.fechaNacimiento} aria-describedby="e-p-nac" />
+          </Campo>
+        </div>
+      </section>
 
-      <h3 className="perfil-sub">Novedades</h3>
-      <div className="campo-check">
-        <label><input type="checkbox" checked={d.novedadesCorreo} onChange={cambiar("novedadesCorreo")} /><span>Quiero recibir por correo los lanzamientos de nuevas ediciones.</span></label>
-      </div>
-      <div className="campo-check">
-        <label><input type="checkbox" checked={d.novedadesWhatsapp} onChange={cambiar("novedadesWhatsapp")} /><span>Quiero recibir avisos por WhatsApp (necesitamos tu celular).</span></label>
-      </div>
-      <p className="ayuda-form">Puedes quitar la autorización cuando quieras. Los avisos de tus pedidos llegan igual.</p>
+      <section className="datos-bloque">
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2.2" /><path d="M5.8 16c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3" /></svg>Documento <small>Opcional, para la factura</small></h3>
+        <div className="perfil-rejilla">
+          <Campo id="p-tipo" etiqueta="Tipo de documento" error={err.tipoDocumento}>
+            <select id="p-tipo" value={d.tipoDocumento} onChange={cambiar("tipoDocumento")} aria-describedby="e-p-tipo">
+              <option value="">Sin documento</option>
+              {TIPOS_DOCUMENTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
+          </Campo>
+          <Campo id="p-doc" etiqueta="Número de documento" error={err.numeroDocumento} ayuda={d.tipoDocumento ? "" : "Primero elige el tipo."}>
+            <input id="p-doc" inputMode="numeric" value={d.numeroDocumento} onChange={cambiar("numeroDocumento")} maxLength={20} disabled={!d.tipoDocumento} aria-invalid={!!err.numeroDocumento} aria-describedby="e-p-doc" />
+          </Campo>
+        </div>
+      </section>
+
+      <section className="datos-bloque">
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a2 2 0 1 1 2-2M12 7v2L3 16a1 1 0 0 0 .6 1.8h16.8A1 1 0 0 0 21 16l-9-7" /></svg>Mis tallas <small>Para tenerlas a mano cuando compres</small></h3>
+        <ChipsTalla etiqueta="Camisetas y buzos" opciones={TALLAS_SUPERIOR.map((t) => [t, t])} valor={d.tallaSuperior} alElegir={talla("tallaSuperior")} />
+        <ChipsTalla etiqueta="Gorras y buckets" opciones={TALLAS_GORRA} valor={d.tallaGorra} alElegir={talla("tallaGorra")} />
+        <ChipsTalla etiqueta="Pantalones" opciones={TALLAS_INFERIOR.map((t) => [t, t])} valor={d.tallaInferior} alElegir={talla("tallaInferior")}
+          pronto="Aún no vendemos pantalones. Guarda tu talla y te tenemos en cuenta cuando lleguen." />
+      </section>
+
+      <section className="datos-bloque">
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" /></svg>Novedades</h3>
+        <label className="interruptor">
+          <input type="checkbox" checked={d.novedadesCorreo} onChange={cambiar("novedadesCorreo")} />
+          <span className="pista" aria-hidden="true" />
+          <span className="txt"><b>Por correo</b><small>Lanzamientos de nuevas ediciones.</small></span>
+        </label>
+        <label className="interruptor">
+          <input type="checkbox" checked={d.novedadesWhatsapp} onChange={cambiar("novedadesWhatsapp")} />
+          <span className="pista" aria-hidden="true" />
+          <span className="txt"><b>Por WhatsApp</b><small>Avisos al celular (necesitamos tu número).</small></span>
+        </label>
+        <p className="ayuda-form">Puedes quitar la autorización cuando quieras. Los avisos de tus pedidos llegan igual.</p>
+      </section>
 
       {msj && <Mensaje tipo={msj.tipo}>{msj.t}</Mensaje>}
       <button className="btn negro" disabled={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CAMBIOS"}</button>
@@ -151,17 +180,19 @@ function FormDireccion({ inicial, alGuardar, alCancelar }) {
   const [enviando, setEnviando] = useState(false);
   const cambiar = (k) => (e) => {
     const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setD((x) => ({ ...x, [k]: v }));
+    // al cambiar de departamento, la ciudad elegida ya no aplica
+    setD((x) => ({ ...x, [k]: v, ...(k === "departamento" ? { ciudad: "" } : {}) }));
     setErr((x) => ({ ...x, [k]: undefined }));
   };
+  const poner = (k) => (v) => cambiar(k)({ target: { value: v } });
   const enviar = async (e) => {
     e.preventDefault();
     const x = {};
     if (!d.alias.trim()) x.alias = "Ponle un nombre, por ejemplo Casa.";
     if (d.destinatario.trim().length < 2) x.destinatario = "Escribe quién recibe.";
     if (!TELEFONO.test(d.telefono.trim())) x.telefono = "Escribe un celular válido.";
-    if (d.ciudad.trim().length < 3) x.ciudad = "Escribe la ciudad o municipio.";
-    if (d.direccion.trim().length < 5) x.direccion = "Escribe la dirección (calle, número).";
+    if (d.ciudad.trim().length < 3) x.ciudad = "Elige la ciudad o escríbela en \"Otra\".";
+    if (d.direccion.trim().length < 5) x.direccion = "Completa la dirección: tipo de vía, número, cruce y placa.";
     setErr(x);
     if (Object.keys(x).length) return;
     setEnviando(true);
@@ -191,9 +222,15 @@ function FormDireccion({ inicial, alGuardar, alCancelar }) {
             {DEPARTAMENTOS.map((t) => <option key={t}>{t}</option>)}
           </select>
         </Campo>
-        {texto("ciudad", "Ciudad o municipio", { input: { autoComplete: "address-level2", maxLength: 80 } })}
+        <Campo id="d-ciudad" etiqueta="Ciudad o municipio" error={err.ciudad}>
+          <SelectorCiudad id="d-ciudad" value={d.ciudad} onChange={poner("ciudad")} departamento={d.departamento} invalido={!!err.ciudad} describedBy="e-d-ciudad" />
+        </Campo>
         {texto("barrio", "Barrio", { ayuda: "Opcional.", input: { maxLength: 80 } })}
-        {texto("direccion", "Dirección", { input: { autoComplete: "address-line1", maxLength: 160, placeholder: "Calle 10 # 20-30" } })}
+        <div className="dir-ancho">
+          <Campo id="d-direccion" etiqueta="Dirección" error={err.direccion}>
+            <CampoDireccion id="d-direccion" value={d.direccion} onChange={poner("direccion")} invalido={!!err.direccion} describedBy="e-d-direccion" />
+          </Campo>
+        </div>
         {texto("detalle", "Apartamento, torre o interior", { ayuda: "Opcional.", input: { autoComplete: "address-line2", maxLength: 80 } })}
       </div>
       <div className="campo">
@@ -238,7 +275,7 @@ export function Direcciones() {
       {aviso && <Mensaje tipo="mal">{aviso}</Mensaje>}
       {!lista.length ? (
         <div className="vacio-cuenta">
-          <img src="/img/cuervo-negro.webp" alt="" width="60" height="64" />
+          <img className="vacio-ilus" src="/img/cuervo/cuervo-direccion.webp" alt="" width="160" height="126" />
           <b>Sin direcciones guardadas</b>
           <p>Guarda tu casa o tu oficina y el pago se llena solo.</p>
           <button className="btn negro" onClick={() => setEditando({})}>AGREGAR DIRECCIÓN</button>
@@ -299,10 +336,8 @@ function navegador(ua) {
 }
 
 export function Sesiones() {
-  const [actividad, setActividad] = useState(null);
   const [msj, setMsj] = useState(null);
   const [enviando, setEnviando] = useState(false);
-  useEffect(() => { apiClient.get("/api/auth/perfil/actividad").then((r) => setActividad(r.data)).catch(() => setActividad([])); }, []);
 
   const cerrarTodas = async () => {
     setEnviando(true);
@@ -323,19 +358,53 @@ export function Sesiones() {
       <p className="ayuda-form">¿Entraste en un computador prestado o perdiste el celular? Cierra la sesión en todos lados.</p>
       {msj && <Mensaje tipo={msj.tipo}>{msj.t}</Mensaje>}
       <button className="btn linea" onClick={cerrarTodas} disabled={enviando}>{enviando ? "UN MOMENTO…" : "CERRAR SESIÓN EN LOS DEMÁS DISPOSITIVOS"}</button>
-      <h3 className="perfil-sub">Actividad reciente</h3>
-      {!actividad ? <Cargando /> : !actividad.length ? <p className="ayuda-form">Todavía no hay actividad para mostrar.</p> : (
-        <ul className="lista-actividad">
-          {actividad.map((a, i) => (
-            <li key={i} className={/FALLIDO|BLOQUEO|BLOQUEADO/.test(a.tipo) ? "alerta" : ""}>
-              <b>{EVENTOS[a.tipo] || a.tipo.replace(/_/g, " ").toLowerCase()}</b>
-              <small>{fechaHora(a.fecha)}{a.navegador ? " · " + navegador(a.navegador) : ""}{a.ip ? " · IP " + a.ip : ""}</small>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="ayuda-form">¿Ves algo que no hiciste? Cambia tu contraseña aquí arriba y cierra las demás sesiones.</p>
     </div>
+  );
+}
+
+/* tipo de evento → clase de color e ícono de la línea de tiempo */
+const claseEvento = (tipo) => /FALLIDO|BLOQUEO|BLOQUEADO/.test(tipo) ? "alerta" : /CLAVE|RECUPERAR|CORREO/.test(tipo) ? "cuenta" : /LOGIN/.test(tipo) ? "entrada" : "otro";
+const ICONO_EVENTO = {
+  alerta: <path d="M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />,
+  cuenta: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  entrada: <path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" />,
+  otro: <circle cx="12" cy="12" r="3" />,
+};
+
+/** Actividad reciente de la cuenta, como panel lateral: resumen arriba y línea de tiempo con colores. */
+export function Actividad() {
+  const [actividad, setActividad] = useState(null);
+  useEffect(() => { apiClient.get("/api/auth/perfil/actividad").then((r) => setActividad(r.data)).catch(() => setActividad([])); }, []);
+  const fallidos = (actividad || []).filter((a) => claseEvento(a.tipo) === "alerta").length;
+  const ultimoIngreso = (actividad || []).find((a) => claseEvento(a.tipo) === "entrada");
+  return (
+    <aside className="tarjeta-form actividad-panel" aria-label="Actividad reciente de tu cuenta">
+      <h2>Actividad reciente</h2>
+      {!actividad ? <Cargando /> : !actividad.length ? <p className="ayuda-form">Todavía no hay actividad para mostrar.</p> : (
+        <>
+          <div className="actividad-resumen">
+            {ultimoIngreso && <span className="res-ok"><b>Último ingreso</b>{fechaHora(ultimoIngreso.fecha)}</span>}
+            <span className={fallidos ? "res-mal" : "res-ok"}><b>{fallidos ? `${fallidos} intento${fallidos > 1 ? "s" : ""} fallido${fallidos > 1 ? "s" : ""}` : "Sin intentos raros"}</b>{fallidos ? "Revisa si fuiste tú" : "Todo en orden"}</span>
+          </div>
+          <ol className="linea-actividad">
+            {actividad.map((a, i) => {
+              const c = claseEvento(a.tipo);
+              return (
+                <li key={i} className={"ev-" + c}>
+                  <span className="ev-ico" aria-hidden="true"><svg viewBox="0 0 24 24">{ICONO_EVENTO[c]}</svg></span>
+                  <div>
+                    <b>{EVENTOS[a.tipo] || a.tipo.replace(/_/g, " ").toLowerCase()}</b>
+                    <small>{fechaHora(a.fecha)}</small>
+                    <small>{[a.navegador && navegador(a.navegador), a.ip && "IP " + a.ip].filter(Boolean).join(" · ")}</small>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+      <p className="ayuda-form">¿Ves algo que no hiciste? Cambia tu contraseña y cierra las demás sesiones.</p>
+    </aside>
   );
 }
 

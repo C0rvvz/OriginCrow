@@ -68,6 +68,10 @@ public class AppUser {
     @Column(name = "talla_inferior", length = 5)
     private String tallaInferior;
 
+    /** Talla de gorras y buckets: UNICA (ajustable), S/M o L/XL. */
+    @Column(name = "talla_gorra", length = 8)
+    private String tallaGorra;
+
     /** Autorización para recibir novedades (Ley 1581: debe ser expresa; por defecto no). */
     @Column(name = "novedades_correo")
     private Boolean novedadesCorreo;

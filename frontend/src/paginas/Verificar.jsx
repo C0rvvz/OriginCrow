@@ -4,6 +4,7 @@ import Marco, { Mensaje } from "../componentes/Marco";
 import { useSesion } from "../contexto/SesionContext";
 import apiClient, { mensajeDeError } from "../api/apiClient";
 import { fotoDe } from "../api/tienda";
+import CodigoQR from "../componentes/CodigoQR";
 import { fechaCorta } from "../lib/formato";
 
 const COMERCIAL = {
@@ -68,17 +69,22 @@ export default function Verificar() {
       <section className="wrap verificar-pagina">
         <p className="sobre">VERIFICACIÓN DE AUTENTICIDAD</p>
         <h1 className="titulo">{r.estado === "ok" ? "Prenda auténtica" : r.estado === "cargando" ? "Revisando el código…" : r.estado === "no-encontrada" ? "No reconocemos este código" : r.estado === "inactiva" ? "QR inactivo" : "No pudimos verificar"}</h1>
-        <p className="codigo-grande">{codigo}</p>
+        {!(r.estado === "ok" && r.prenda) && <p className="codigo-grande">{codigo}</p>}
 
         {r.estado === "cargando" && <div className="ficha-carga" aria-busy="true"><i /><i /><i /></div>}
 
         {r.estado === "ok" && p && (
-          <div className="ficha-completa">
-            <div className="foto-ficha">
-              <img src={fotoDe(producto?.slug, producto?.media)} alt={p.productoNombre} />
-              <span className="sello-autentica"><i /> AUTÉNTICA</span>
+          <div className="vf-ficha">
+            {/* como la ficha de ejemplo de la tienda: el QR y la prenda lado a lado, el código debajo */}
+            <div className="vf-media">
+              <div className="vf-pareja">
+                <CodigoQR texto={`${window.location.origin}/verificar/${encodeURIComponent(codigo)}`} />
+                <img className="vf-foto" src={fotoDe(producto?.slug, producto?.media)} alt={p.productoNombre} />
+              </div>
+              <p className="vf-codigo">{codigo}</p>
             </div>
-            <div className="datos-ficha">
+            <div className="datos-ficha vf-datos">
+              {r.esMia && <div className="vf-sellos"><span className="vf-tuya">A TU NOMBRE</span></div>}
               <h2>{p.productoNombre}</h2>
               <dl>
                 <dt>Pieza</dt><dd>N.º {String(p.numeroEdicion ?? "").padStart(2, "0")}{p.productoLimiteUnidades ? ` · edición de ${p.productoLimiteUnidades}` : ""}</dd>
@@ -89,7 +95,7 @@ export default function Verificar() {
                 <dt>Estado</dt><dd>{COMERCIAL[p.estadoComercial] || p.estadoComercial}</dd>
                 <dt>Escaneos</dt><dd>{p.cantidadEscaneos}{p.fechaCreacionQr ? ` · QR desde ${fechaCorta(p.fechaCreacionQr)}` : ""}</dd>
               </dl>
-              {r.esMia && <Mensaje tipo="ok" titulo="Está a tu nombre">Aparece en Mi cuenta, en Mis prendas.</Mensaje>}
+              {r.esMia && <Link className="vf-ir" to="/cuenta?ver=prendas">Verla en Mis prendas<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></Link>}
               {r.registrada && !r.esMia && <Mensaje tipo="info" titulo="Ya tiene dueño">Esta prenda está registrada a nombre de quien la compró.</Mensaje>}
               {r.sePuedeVincular && (
                 esCliente

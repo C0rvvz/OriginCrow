@@ -19,7 +19,9 @@ const conReintento = (src, n) => {
   const base = sinReintento(src);
   return `${base}${base.includes("?") ? "&" : "?"}r=${n}`;
 };
-const ignorar = (src) => !src || src.startsWith("data:") || src.startsWith("blob:");
+// las ilustraciones transparentes (cuervos y logos) no llevan bloque gris: detrás de un dibujo se ve como una caja
+const DIBUJO = /\/img\/(cuervo|marca)\//;
+const ignorar = (src) => !src || src.startsWith("data:") || src.startsWith("blob:") || DIBUJO.test(src);
 const fallidas = new Set();
 
 // ---- vistas previas diminutas: se piden una sola vez, en un archivo aparte que el navegador guarda ----

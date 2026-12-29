@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { zonaSegura } from "../lib/sinCopiar";
 import { Link, useSearchParams } from "react-router-dom";
 import Marco, { Mensaje } from "../componentes/Marco";
 import CampoClave from "../componentes/CampoClave";
@@ -35,7 +36,7 @@ export default function Recuperar() {
 
   return (
     <Marco>
-      <section className="acceso wrap">
+      <section className="acceso wrap" {...zonaSegura}>
         <div className="acceso-texto">
           <p className="sobre">MI CUENTA</p>
           <h1 className="titulo">Contraseña nueva</h1>

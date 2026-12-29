@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { zonaSegura } from "../lib/sinCopiar";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Marco, { Mensaje } from "../componentes/Marco";
 import SobreCorreo from "../componentes/SobreCorreo";
@@ -34,7 +35,7 @@ export default function ConfirmarCorreo() {
 
   return (
     <Marco>
-      <section className="verifica wrap">
+      <section className="verifica wrap" {...zonaSegura}>
         <div className="verifica-tarjeta" aria-live="polite">
           <SobreCorreo />
           {r.estado === "cargando" && (<><h1>Confirmando tu correo…</h1><div className="cargando-lista" aria-busy="true"><i /><i /><i /></div></>)}

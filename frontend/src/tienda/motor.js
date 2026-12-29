@@ -8,7 +8,9 @@ const enVentana = (t, f, o) => { window.addEventListener(t, f, o); _limpieza.pus
 const cadaTanto = (f, ms) => { const id = window.setInterval(f, ms); _limpieza.push(() => window.clearInterval(id)); return id; };
 {
 /* ---------------- Datos de muestra (en el proyecto vienen del API: /api/products y disponibilidad) ---------------- */
-const IMG = n => (n.startsWith('/') || n.startsWith('data:') || /^https?:\/\//.test(n) ? n : `/img/${n}.webp`);
+// cuando cambian las fotos se sube esta versión, así el navegador no muestra las viejas guardadas
+const V_IMG = '20261229e';
+const IMG = n => (n.startsWith('/') || n.startsWith('data:') || /^https?:\/\//.test(n) ? n : `/img/${n}.webp?v=${V_IMG}`);
 const F = n => ['n/' + n + '-frente', 'n/' + n + '-espalda'];
 const T = { S: 3, M: 5, L: 4, XL: 2 };
 const PRODUCTOS = opciones.productos;
@@ -140,7 +142,7 @@ document.querySelectorAll('.con-menu').forEach(li => {
   if (c === 'Colecciones') {
     const ns = Object.keys(COLECCIONES);
     li.querySelector('.mega').innerHTML = `<div class="wrap"><div><p class="etq-mega">Colecciones</p><ul class="grande">${ns.map((n, i) => `<li style="--i:${i}"><a href="#tienda" data-filtro="col:${n}" data-foco="${i}">${n}</a></li>`).join('')}<li class="chico" style="--i:${ns.length}"><a href="#tienda" data-filtro="Todo">Ver toda la tienda</a></li></ul></div>${ns.slice(0, 3).map((n, i) => `<a class="foto-mega" href="#tienda" data-filtro="col:${n}" data-foco="${i}"><img src="${IMG(COLECCIONES[n].foto)}" alt="" loading="lazy"><span><small>${COLECCIONES[n].ids.length} piezas</small>${n}</span></a>`).join('')}</div>`;
-  } else li.querySelector('.mega').innerHTML = `<div class="wrap"><div><p class="etq-mega">${c}</p><ul>${ps.map((p, i) => `<li style="--i:${i}"><a href="#tienda" data-vista-rapida="${p.id}">${p.nombre}</a></li>`).join('')}<li class="todo" style="--i:${ps.length}"><a href="#tienda" data-filtro="${c}">Ver todo en ${c}</a></li></ul></div>${MEGA_FOTOS[c].map(([f, t, sub, d]) => `<a class="foto-mega" ${destinoMega(d, c)}><img src="${IMG(f)}" alt="" loading="lazy"><span><small>${sub}</small>${t}</span></a>`).join('')}</div>`;
+  } else li.querySelector('.mega').innerHTML = `<div class="wrap"><div><p class="etq-mega">${c}</p><ul>${ps.map((p, i) => `<li style="--i:${i}"><a href="#tienda" data-vista-rapida="${p.id}">${p.nombre}</a></li>`).join('')}<li class="todo" style="--i:${ps.length}"><a href="#tienda" data-filtro="${c}">Ver todo en ${c}</a></li></ul></div>${MEGA_FOTOS[c].map(([f, t, sub, d]) => `<a class="foto-mega" ${destinoMega(d, c)}><img src="${IMG(f)}" alt=""><span><small>${sub}</small>${t}</span></a>`).join('')}</div>`;
   // al pasar por un nombre de colección, su foto queda al frente y las demás se apagan
   const w = li.querySelector('.mega .wrap');
   w.addEventListener('pointerover', e => { const a = e.target.closest('[data-foco]'); w.classList.toggle('apunta', !!a); w.querySelectorAll('.foto-mega').forEach(f => f.classList.toggle('foco', !!a && f.dataset.foco === a.dataset.foco)); });
@@ -183,7 +185,7 @@ enDoc('keydown', e => {
 $('abrirMenu').onclick = () => abrir('menu');
 (() => {
   const M = [['Camisetas', 'sola/duelo-frente'], ['Buzos', 'sola/hoodie-rojo-frente'], ['Chaquetas', 'sola/racing-frente'], ['Headwear', 'sola/gorra-verde'], ['Descuentos', 'sola/luna-frente']];
-  $('mLista').innerHTML = M.map(([c, f], i) => `<li style="--i:${i + 2}"><a href="#tienda" data-filtro="${c}" data-cerrar class="${c === 'Descuentos' ? 'rojo' : ''}"><b>${c}</b><sup>${cuantos(c)}</sup><img src="${IMG(f)}" alt="" loading="lazy"></a></li>`).join('');
+  $('mLista').innerHTML = M.map(([c, f], i) => `<li style="--i:${i + 2}"><a href="#tienda" data-filtro="${c}" data-cerrar class="${c === 'Descuentos' ? 'rojo' : ''}"><b>${c}</b><sup>${cuantos(c)}</sup><img src="${IMG(f)}" alt=""></a></li>`).join('');
   const m = $('menu'); let i = 0; m.querySelectorAll('.m-entra').forEach(el => { el.style.setProperty('--i', i < 2 ? i : i + 5); i++; });
   m.addEventListener('click', e => {
     if (e.target.closest('[data-mbuscar]')) { abrir('buscador'); setTimeout(() => $('q').focus(), 300); }
@@ -201,6 +203,7 @@ $('abrirMenu').onclick = () => abrir('menu');
 })();
 $('abrirBuscar').onclick = () => { abrir('buscador'); buscar(''); };
 $('abrirCarrito').onclick = () => { pintarCarrito(); abrir('carrito'); };
+$('pdpBolsa').onclick = () => { pintarCarrito(); abrir('carrito'); };
 const CUENTA = opciones.cuenta;
 let googleListo = false;
 function abrirCuentaPanel() {
@@ -254,7 +257,7 @@ setTimeout(() => pintarConsent(false), 1800);
 function buscar(t) {
   const q = t.trim().toLowerCase();
   const lista = PRODUCTOS.filter(p => !q || (p.nombre + ' ' + p.cat).toLowerCase().includes(q));
-  $('resultados').innerHTML = lista.length ? lista.map(p => `<button class="res" data-vista-rapida="${p.id}">${imagen(fotoColor(p), '')}<span>${p.nombre}<br><small style="color:var(--gris)">${p.cat}</small></span><b>${pesos(p.precio)}</b></button>`).join('') : '<p class="vacio">No encontramos productos con esa palabra.</p>';
+  $('resultados').innerHTML = lista.length ? lista.map(p => `<button class="res" data-vista-rapida="${p.id}">${imagen(fotoColor(p), '')}<span>${p.nombre}<br><small style="color:var(--gris)">${p.cat}</small></span><b>${pesos(p.precio)}</b></button>`).join('') : '<div class="vacio vacio-cuervo"><img src="/img/cuervo/cuervo-lupa.webp" alt=""><p>No encontramos productos con esa palabra.</p></div>';
   vigilarImagenes($('resultados'));
 }
 $('q').addEventListener('input', e => buscar(e.target.value));
@@ -282,10 +285,14 @@ function vistaRapida(p) {
     ${p.edicion ? `<p class="vr-ed">${edicionTxt(p)} · piezas numeradas</p>` : ''}
     ${p.nota ? `<p class="vr-nota">${p.nota}</p>` : ''}
     <p class="etq" style="margin-top:22px">Talla</p>
-    <div class="tallas" role="group" aria-label="Tallas">${tallas.map(([t, n]) => `<button data-vr-talla="${t}" ${n ? '' : 'disabled'} aria-pressed="${una && n > 0}" aria-label="Talla ${t}${n ? '' : ', agotada'}">${t}</button>`).join('')}</div>
-    <p id="vrInfo" style="font-size:14px;color:var(--gris);margin:-4px 0 16px">${agotada ? 'Esta prenda se agotó.' : una ? 'Talla única' : 'Elige tu talla. Las tachadas están agotadas.'}</p>
+    <div class="tallas" role="group" aria-label="Tallas">${una ? tirillaUnica(tallas[0][0], tallas[0][1], 'data-vr-talla') : tallas.map(([t, n]) => `<button data-vr-talla="${t}" ${n ? '' : 'disabled'} aria-pressed="false" aria-label="Talla ${t}${n ? '' : ', agotada'}">${t}</button>`).join('')}</div>
+    <p id="vrInfo" style="font-size:14px;color:var(--gris);margin:-4px 0 16px"${una && !agotada ? ' hidden' : ''}>${agotada ? 'Esta prenda se agotó.' : 'Elige tu talla. Las tachadas están agotadas.'}</p>
     <button class="btn negro" id="vrAgregar" ${agotada ? 'disabled' : ''}>Agregar al carrito</button>
-    <button class="vr-detalles" id="vrDetalles">Ver detalles</button>
+    <button class="vr-detalles" id="vrDetalles" aria-label="Ver la ficha completa de ${p.nombre}">
+      <span class="vrd-abanico" aria-hidden="true">${fotos.slice(0, 3).map(([f]) => `<img src="${IMG(f)}" alt="">`).join('')}</span>
+      <span class="vrd-txt"><b>Ver la ficha completa</b><small>Medidas, tela, cuidados y cómo combinarla</small></span>
+      <span class="vrd-cuervo" aria-hidden="true"><img src="/img/cuervo-blanco.webp" alt=""></span>
+    </button>
     <p class="nota-ia">Algunas imágenes pueden incluir elementos generados o editados con IA. <a href="/uso-ia">Más información</a></p>`;
   vigilarImagenes($('vrFotos'));
   abrir('vistaR');
@@ -312,8 +319,8 @@ function hojaTallas(p, conGaleria) {
       ${conGaleria ? `<div class="precio" style="margin-top:4px">${precioHtml(p)}</div>` : `<div class="mini-prod"><img class="mini-foto" src="${IMG(fotoColor(p))}" alt="${p.nombre}"><div><b>${p.nombre}</b><div class="precio">${precioHtml(p)}</div><span>${p.cat}</span></div></div>`}${p.edicion ? `<div class="edicion">${edicionTxt(p)} piezas numeradas</div>` : ''}
       ${colores}
       <p class="etq">Talla</p>
-      <div class="tallas" role="group" aria-label="Tallas">${tallas.map(([t, n], i) => `<button data-talla="${t}" ${n ? '' : 'disabled'} aria-pressed="${unaSola && i === 0}" aria-label="Talla ${t}${n ? '' : ', agotada'}">${t}</button>`).join('')}</div>
-      <p id="tallaInfo" style="font-size:14px;color:var(--gris);margin:-4px 0 16px">${unaSola ? 'Talla única' : 'Las tallas tachadas están agotadas.'}</p>
+      <div class="tallas" role="group" aria-label="Tallas">${unaSola ? tirillaUnica(tallas[0][0], tallas[0][1], 'data-talla') : tallas.map(([t, n]) => `<button data-talla="${t}" ${n ? '' : 'disabled'} aria-pressed="false" aria-label="Talla ${t}${n ? '' : ', agotada'}">${t}</button>`).join('')}</div>
+      <p id="tallaInfo" style="font-size:14px;color:var(--gris);margin:-4px 0 16px"${unaSola ? ' hidden' : ''}>Las tallas tachadas están agotadas.</p>
       <button class="btn negro" style="width:100%" id="agregar" data-id="${p.id}" ${unaSola ? '' : 'disabled'}>AGREGAR AL CARRITO</button>
     </div></div>`;
   vigilarImagenes($('hojaCuerpo'));
@@ -377,11 +384,34 @@ function nuevoItem(p, talla, color) { return { clave: Date.now() + '' + Math.ran
 function agregar(p, talla) {
   if (carrito.length >= 5) { avisar('Un pedido puede tener máximo 5 prendas.', null, null, { titulo: 'Carrito lleno', tipo: 'aviso' }); return false; }
   const item = nuevoItem(p, talla);
-  carrito.push(item); pintarConteo(true); cerrar();
+  const desde = origenVuelo; carrito.push(item); pintarConteo(true); cerrar(); volarAlCarrito(item.foto, desde);
   avisar(`${p.nombre}${item.color ? ' · ' + item.color : ''} · talla ${talla}`, 'DESHACER', () => quitar(item.clave), { titulo: 'Agregado al carrito', tipo: 'ok', foto: item.foto, carrito: true });
   servidorSimulado(item).then(() => { item.pendiente = false; p.tallas[talla]--; guardar(); pintarCarrito(); })
     .catch(() => { quitar(item.clave); avisar(`Alguien se la llevó hace un momento. Prueba con otra talla.`, null, null, { titulo: `Se agotó la talla ${talla}`, tipo: 'error' }); });
   return true;
+}
+/* La prenda vuela hasta la bolsa para que se vea a dónde llegó */
+let origenVuelo = null;
+document.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) origenVuelo = b.getBoundingClientRect(); }, true);
+function volarAlCarrito(foto, desde) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !foto) return;
+  const visible = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width && r.height && r.bottom > 0 && r.top < innerHeight ? r : null; };
+  const pdpAbierta = $('pdp') && $('pdp').classList.contains('abierta');
+  const destino = (pdpAbierta && $('pdpBolsa')) || $('abrirCarrito');
+  const rd = visible(destino); if (!rd) return;
+  const ro = desde && desde.width ? desde : { left: innerWidth / 2 - 40, top: innerHeight / 2 - 40, width: 80, height: 80 };
+  const v = document.createElement('div'); v.className = 'vuelo-prenda'; v.setAttribute('aria-hidden', 'true');
+  v.innerHTML = `<img src="${IMG(foto)}" alt="">`; document.body.appendChild(v);
+  const t = 64, x0 = ro.left + ro.width / 2 - t / 2, y0 = ro.top + ro.height / 2 - t / 2;
+  const x1 = rd.left + rd.width / 2 - t / 2, y1 = rd.top + rd.height / 2 - t / 2;
+  const xm = x0 + (x1 - x0) * .55, ym = Math.max(14, Math.min(y0, y1) - 90);
+  const anim = v.animate([
+    { transform: `translate(${x0}px,${y0}px) scale(.6) rotate(0)`, opacity: 0 },
+    { transform: `translate(${x0}px,${y0 - 20}px) scale(1.05) rotate(-6deg)`, opacity: 1, offset: .12 },
+    { transform: `translate(${xm}px,${ym}px) scale(.85) rotate(8deg)`, opacity: 1, offset: .55 },
+    { transform: `translate(${x1}px,${y1}px) scale(.22) rotate(0)`, opacity: .9 }
+  ], { duration: 820, easing: 'cubic-bezier(.45,.05,.55,.95)' });
+  anim.onfinish = () => { v.remove(); destino.classList.remove('salta'); void destino.offsetWidth; destino.classList.add('salta'); };
 }
 /* El botón confirma con un chulo un momento ("Agregado") y vuelve a su texto */
 function marcarAgregado(b) {
@@ -395,19 +425,42 @@ function devolver(i) { const p = i && !i.pendiente && porId(i.id); if (p && p.ta
 function quitar(clave) { devolver(carrito.find(i => i.clave === clave)); carrito = carrito.filter(i => i.clave !== clave); guardar(); pintarConteo(); pintarCarrito(); }
 function pintarConteo(saltar) {
   const c = $('conteo'); c.textContent = carrito.length; c.classList.toggle('hay', carrito.length > 0);
+  const c2 = $('pdpConteo'); c2.textContent = carrito.length; c2.classList.toggle('hay', carrito.length > 0);
   if (saltar) { c.classList.remove('salta'); void c.offsetWidth; c.classList.add('salta'); }
 }
+/* Repinta solo lo que cambió (cantidades, precios, barra de envío): las fotos y el cuervo no se vuelven a cargar
+ * ni se reinician sus animaciones, así la bolsa no parece recargarse al sumar o quitar prendas. */
+function morfar(viejo, nuevo) {
+  const nb = [...nuevo.childNodes];
+  nb.forEach((n, i) => {
+    const v = viejo.childNodes[i];
+    if (!v) { viejo.appendChild(n.cloneNode(true)); return; }
+    const distinto = v.nodeType !== n.nodeType || v.nodeName !== n.nodeName || (n.nodeType === 1 && (v.getAttribute('data-k') || '') !== (n.getAttribute('data-k') || ''));
+    if (distinto) { viejo.replaceChild(n.cloneNode(true), v); return; }
+    if (n.nodeType !== 1) { if (v.nodeValue !== n.nodeValue) v.nodeValue = n.nodeValue; return; }
+    if (v.isEqualNode(n)) return;
+    [...v.attributes].forEach(a => { if (!n.hasAttribute(a.name)) v.removeAttribute(a.name); });
+    const valorAntes = v.getAttribute('value');
+    [...n.attributes].forEach(a => { if (v.getAttribute(a.name) !== a.value) v.setAttribute(a.name, a.value); });
+    if (v.nodeName === 'INPUT' && valorAntes !== n.getAttribute('value')) v.value = n.getAttribute('value') || '';
+    morfar(v, n);
+  });
+  while (viejo.childNodes.length > nb.length) viejo.lastChild.remove();
+}
+function pintarEn(el, html) { const t = document.createElement('template'); t.innerHTML = html; morfar(el, t.content); }
 function pintarCarrito() {
-  $('bolsaN').textContent = carrito.length || '';
-  if (!carrito.length) { $('carritoItems').innerHTML = '<div class="bolsa-vacia"><img src="/img/cuervo-negro.webp" alt=""><b>Tu bolsa está vacía</b><p>Cada prenda es numerada: cuando la pagas, es solo tuya.</p><a class="btn negro" href="#drop" data-cerrar>VER LO NUEVO</a></div>'; $('carritoResumen').innerHTML = ''; return; }
+  // el número de la bolsa es una calcomanía que rebota cada vez que cambia
+  const bn = $('bolsaN'), nuevoN = String(carrito.length || '');
+  if (bn.textContent !== nuevoN) { bn.textContent = nuevoN; bn.classList.remove('salta'); void bn.offsetWidth; bn.classList.add('salta'); }
+  if (!carrito.length) { pintarEn($('carritoItems'), '<div class="bolsa-vacia"><img src="/img/cuervo/cuervo-bolsa-vacia.webp" alt=""><b>Tu bolsa está vacía</b><p>Cada prenda es numerada: cuando la pagas, es solo tuya.</p><a class="btn negro" href="#drop" data-cerrar>VER LO NUEVO</a></div>'); pintarEn($('carritoResumen'), ''); return; }
   const subT = carrito.reduce((s, i) => s + porId(i.id).precio, 0), falta = Math.max(0, 250000 - subT);
-  $('carritoItems').innerHTML = `<div class="envio-barra ${falta ? '' : 'listo'}"><p><svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>${falta ? `Agrega <b>${pesos(falta)}</b> más para envío gratis` : '<b>¡Tu envío es gratis!</b>'}</p><i style="--v:${Math.min(100, subT / 2500)}%"></i></div>` + grupos().map(([k, g]) => { const p = porId(g[0].id), i = g[0]; return `<div class="item ${g.some(x => x.pendiente) ? 'pendiente' : ''}"><img src="${IMG(i.foto || p.fotos[0])}" alt="${p.nombre}"><div><b>${p.nombre}</b><small>TALLA: ${i.talla}</small>${i.color ? `<small>COLOR: ${i.color}</small>` : ''}<span class="pr">${p.antes ? `<span class="rebaja">${pesos(p.precio)}</span> <s>${pesos(p.antes)}</s>` : pesos(p.precio)}</span><div class="cant"><button data-grupo="${k}" data-acc="menos" aria-label="Quitar una">−</button><output>${g.length}</output><button data-grupo="${k}" data-acc="mas" aria-label="Agregar una">+</button></div></div><button class="borrar" data-grupo="${k}" data-acc="borrar" aria-label="Quitar ${p.nombre} de la bolsa"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`; }).join('')
-    + '<div class="bolsa-cuervo"><img src="/img/cuervo-negro.webp" alt=""><span>¡Buena elección!</span></div>';
+  pintarEn($('carritoItems'), `<div class="envio-barra ${falta ? '' : 'listo'}"><p><svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>${falta ? `Agrega <b>${pesos(falta)}</b> más para envío gratis` : '<b>¡Tu envío es gratis!</b>'}</p><i style="--v:${Math.min(100, subT / 2500)}%"></i></div>` + grupos().map(([k, g]) => { const p = porId(g[0].id), i = g[0]; return `<div class="item ${g.some(x => x.pendiente) ? 'pendiente' : ''}" data-k="${k}"><img src="${IMG(i.foto || p.fotos[0])}" alt="${p.nombre}"><div><b>${p.nombre}</b><small>TALLA: ${i.talla}</small>${i.color ? `<small>COLOR: ${i.color}</small>` : ''}<span class="pr">${p.antes ? `<span class="rebaja">${pesos(p.precio)}</span> <s>${pesos(p.antes)}</s>` : pesos(p.precio)}</span><div class="cant"><button data-grupo="${k}" data-acc="menos" aria-label="Quitar una">−</button><output>${g.length}</output><button data-grupo="${k}" data-acc="mas" aria-label="Agregar una">+</button></div></div><button class="borrar" data-grupo="${k}" data-acc="borrar" aria-label="Quitar ${p.nombre} de la bolsa"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`; }).join('')
+    + '<div class="bolsa-cuervo"><img src="/img/cuervo/cuervo-con-estilo.webp" alt=""><span>¡Buena elección!</span></div>');
   const sub = subT, desc = cupon ? Math.round(sub * CUPONES[cupon] / 100) : 0, envio = sub >= 250000 ? 0 : 12000;
-  $('carritoResumen').innerHTML = `<div class="cupon"><label for="cuponIn">Código de descuento</label><form id="cuponForm"><input id="cuponIn" placeholder="ESCRIBE EL CÓDIGO" autocomplete="off" value="${cupon || ''}" ${cupon ? 'disabled' : ''}><button>${cupon ? 'QUITAR' : 'APLICAR'}</button></form><p id="cuponMsj" class="${cupon ? 'ok' : ''}">${cupon ? `Código ${cupon} aplicado: ${CUPONES[cupon]}% de descuento.` : ''}</p></div>
+  pintarEn($('carritoResumen'), `<div class="cupon"><label for="cuponIn">Código de descuento</label><form id="cuponForm"><input id="cuponIn" placeholder="ESCRIBE EL CÓDIGO" autocomplete="off" value="${cupon || ''}" ${cupon ? 'disabled' : ''}><button>${cupon ? 'QUITAR' : 'APLICAR'}</button></form><p id="cuponMsj" class="${cupon ? 'ok' : ''}">${cupon ? `Código ${cupon} aplicado: ${CUPONES[cupon]}% de descuento.` : ''}</p></div>
     <div class="fila"><span>Subtotal</span><span>${pesos(sub)}</span></div>${desc ? `<div class="fila desc"><span>Descuento (${cupon})</span><span>−${pesos(desc)}</span></div>` : ''}<div class="fila chica"><span>Envío</span><span>${envio ? pesos(envio) : 'Gratis'}</span></div>
-    <div class="fila total"><span>TOTAL</span><span>${pesos(sub - desc + envio)}</span></div>
-    <div class="bolsa-btns"><button class="btn-seguir" data-cerrar>SEGUIR COMPRANDO</button><button class="btn-pagar" id="pagar">IR A PAGAR</button></div><p class="reserva">Al continuar, tus prendas quedan reservadas 30 minutos mientras pagas.</p>`;
+    <div class="fila total"><span>TOTAL</span>${desc ? `<span class="tot-precio"><s class="tot-viejo" aria-label="Antes ${pesos(sub + envio)}">${pesos(sub + envio)}</s><span class="tot-nuevo">${pesos(sub - desc + envio)}</span></span>` : `<span>${pesos(sub - desc + envio)}</span>`}</div>
+    <div class="bolsa-btns"><button class="btn-seguir" data-cerrar>SEGUIR COMPRANDO</button><button class="btn-pagar" id="pagar">IR A PAGAR</button></div><p class="reserva">Al continuar, tus prendas quedan reservadas 30 minutos mientras pagas.</p>`);
 }
 enDoc('click', e => {
   const r = e.target.closest('[data-rapida]'); if (!r) return; e.stopPropagation(); e.preventDefault();
@@ -452,11 +505,13 @@ function avisar(texto, accion, fn, o = {}) {
     error: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     aviso: '<svg viewBox="0 0 24 24"><path d="M12 5v9M12 18.5v.5"/></svg>',
     info: '<svg viewBox="0 0 24 24"><path d="M12 11v7M12 6.5v.5"/></svg>' };
+  // de fondo, el cuervo según el aviso: con la bolsa, contento, con la pluma caída o sorprendido
+  const fondo = o.carrito ? 'agregado' : { ok: 'exito', error: 'error', aviso: 'alerta', info: 'alerta' }[tipo];
   const a = document.createElement('div'); a.className = 'aviso a-' + tipo; a.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
-  a.innerHTML = `${o.foto ? `<img class="a-foto" src="${IMG(o.foto)}" alt="">` : `<span class="a-ico">${ICO[tipo]}</span>`}<div class="a-txt"><b></b><span></span>${accion || o.carrito ? `<div class="a-acc">${accion ? `<button class="a-btn" data-a="1">${accion}</button>` : ''}${o.carrito ? '<button class="a-btn sec" data-a="2">VER CARRITO</button>' : ''}</div>` : ''}</div><button class="a-x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><i class="a-barra"></i>`;
+  a.innerHTML = `<img class="a-fondo" src="/img/cuervo/cuervo-${fondo}.webp" alt=""><img class="a-fondo a-acento" src="/img/cuervo/cuervo-${fondo}-acento.webp" alt="">${o.foto ? `<img class="a-foto" src="${IMG(o.foto)}" alt="">` : `<span class="a-ico">${ICO[tipo]}</span>`}<div class="a-txt"><b></b><span></span>${accion || o.carrito ? `<div class="a-acc">${accion ? `<button class="a-btn" data-a="1">${accion}</button>` : ''}${o.carrito ? '<button class="a-btn sec" data-a="2">VER CARRITO</button>' : ''}</div>` : ''}</div><button class="a-x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><i class="a-barra"></i>`;
   a.querySelector('b').textContent = o.titulo || texto; a.querySelector('.a-txt span').textContent = o.titulo ? texto : '';
   const fuera = () => { if (!a.isConnected) return; a.classList.add('sale'); setTimeout(() => a.remove(), 260); };
-  a.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === '1') fn(); if (b.dataset.a === '2') abrir('carrito'); fuera(); });
+  a.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === '1') fn(); if (b.dataset.a === '2') { pintarCarrito(); abrir('carrito'); } fuera(); });
   let resta = 4600, ini = Date.now(), tm = setTimeout(fuera, resta);
   a.addEventListener('mouseenter', () => { clearTimeout(tm); resta -= Date.now() - ini; a.classList.add('pausa'); });
   a.addEventListener('mouseleave', () => { ini = Date.now(); tm = setTimeout(fuera, resta); a.classList.remove('pausa'); });
@@ -470,7 +525,7 @@ $('lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox' ||
 
 /* ---------------- Verificar una prenda (simulado; en el proyecto llama a /api/public/qr/{token}/authenticity) ---------------- */
 const qrSvg = `<div class="ficha-top"><div class="qr-caja"><svg class="qr" viewBox="-2 -2 41 41" shape-rendering="crispEdges" role="img" aria-label="Código QR de la prenda"><path fill="#0b0a0c" d="M0 0h7v1h-7zM9 0h2v1h-2zM15 0h2v1h-2zM18 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM24 0h1v1h-1zM30 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM10 1h2v1h-2zM13 1h1v1h-1zM15 1h4v1h-4zM23 1h1v1h-1zM26 1h1v1h-1zM28 1h1v1h-1zM30 1h1v1h-1zM36 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM9 2h1v1h-1zM11 2h1v1h-1zM13 2h2v1h-2zM16 2h1v1h-1zM25 2h1v1h-1zM27 2h1v1h-1zM30 2h1v1h-1zM32 2h3v1h-3zM36 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM9 3h4v1h-4zM14 3h10v1h-10zM25 3h1v1h-1zM27 3h1v1h-1zM30 3h1v1h-1zM32 3h3v1h-3zM36 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h2v1h-2zM11 4h2v1h-2zM14 4h2v1h-2zM18 4h4v1h-4zM23 4h1v1h-1zM27 4h1v1h-1zM30 4h1v1h-1zM32 4h3v1h-3zM36 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM11 5h2v1h-2zM14 5h2v1h-2zM22 5h1v1h-1zM24 5h3v1h-3zM30 5h1v1h-1zM36 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h1v1h-1zM28 6h1v1h-1zM30 6h7v1h-7zM8 7h2v1h-2zM13 7h1v1h-1zM18 7h7v1h-7zM26 7h3v1h-3zM2 8h2v1h-2zM6 8h3v1h-3zM10 8h1v1h-1zM14 8h2v1h-2zM18 8h1v1h-1zM22 8h1v1h-1zM24 8h2v1h-2zM27 8h4v1h-4zM32 8h1v1h-1zM0 9h2v1h-2zM4 9h2v1h-2zM7 9h3v1h-3zM13 9h1v1h-1zM22 9h4v1h-4zM27 9h2v1h-2zM30 9h2v1h-2zM33 9h1v1h-1zM35 9h1v1h-1zM0 10h2v1h-2zM6 10h2v1h-2zM9 10h1v1h-1zM13 10h1v1h-1zM16 10h2v1h-2zM19 10h7v1h-7zM29 10h1v1h-1zM31 10h2v1h-2zM4 11h2v1h-2zM9 11h2v1h-2zM12 11h2v1h-2zM19 11h1v1h-1zM22 11h1v1h-1zM25 11h2v1h-2zM32 11h1v1h-1zM34 11h3v1h-3zM2 12h2v1h-2zM6 12h1v1h-1zM8 12h5v1h-5zM16 12h2v1h-2zM19 12h1v1h-1zM21 12h1v1h-1zM25 12h6v1h-6zM34 12h2v1h-2zM0 13h1v1h-1zM2 13h1v1h-1zM5 13h1v1h-1zM7 13h1v1h-1zM9 13h3v1h-3zM13 13h2v1h-2zM21 13h3v1h-3zM25 13h3v1h-3zM30 13h3v1h-3zM34 13h3v1h-3zM1 14h1v1h-1zM3 14h2v1h-2zM6 14h1v1h-1zM9 14h1v1h-1zM11 14h3v1h-3zM26 14h1v1h-1zM28 14h1v1h-1zM32 14h1v1h-1zM34 14h2v1h-2zM0 15h1v1h-1zM3 15h1v1h-1zM8 15h1v1h-1zM10 15h4v1h-4zM24 15h1v1h-1zM29 15h1v1h-1zM31 15h2v1h-2zM35 15h2v1h-2zM0 16h3v1h-3zM6 16h1v1h-1zM8 16h2v1h-2zM11 16h3v1h-3zM23 16h1v1h-1zM25 16h1v1h-1zM28 16h1v1h-1zM33 16h4v1h-4zM1 17h1v1h-1zM3 17h1v1h-1zM5 17h1v1h-1zM7 17h1v1h-1zM10 17h1v1h-1zM12 17h1v1h-1zM24 17h2v1h-2zM27 17h1v1h-1zM29 17h2v1h-2zM33 17h2v1h-2zM36 17h1v1h-1zM1 18h2v1h-2zM6 18h2v1h-2zM9 18h1v1h-1zM12 18h2v1h-2zM23 18h1v1h-1zM25 18h1v1h-1zM27 18h2v1h-2zM30 18h1v1h-1zM32 18h1v1h-1zM34 18h3v1h-3zM0 19h3v1h-3zM4 19h2v1h-2zM7 19h1v1h-1zM9 19h1v1h-1zM11 19h3v1h-3zM26 19h3v1h-3zM30 19h2v1h-2zM33 19h1v1h-1zM0 20h2v1h-2zM5 20h4v1h-4zM10 20h4v1h-4zM23 20h2v1h-2zM27 20h2v1h-2zM32 20h1v1h-1zM36 20h1v1h-1zM2 21h2v1h-2zM5 21h1v1h-1zM7 21h1v1h-1zM9 21h1v1h-1zM13 21h1v1h-1zM26 21h1v1h-1zM31 21h1v1h-1zM35 21h1v1h-1zM0 22h2v1h-2zM4 22h1v1h-1zM6 22h5v1h-5zM13 22h1v1h-1zM23 22h1v1h-1zM26 22h1v1h-1zM29 22h1v1h-1zM32 22h1v1h-1zM34 22h2v1h-2zM0 23h1v1h-1zM3 23h1v1h-1zM8 23h1v1h-1zM11 23h3v1h-3zM16 23h1v1h-1zM19 23h4v1h-4zM25 23h1v1h-1zM27 23h2v1h-2zM30 23h1v1h-1zM34 23h1v1h-1zM0 24h2v1h-2zM6 24h1v1h-1zM8 24h1v1h-1zM11 24h4v1h-4zM16 24h1v1h-1zM19 24h1v1h-1zM22 24h1v1h-1zM28 24h1v1h-1zM30 24h1v1h-1zM32 24h3v1h-3zM36 24h1v1h-1zM7 25h1v1h-1zM10 25h2v1h-2zM15 25h1v1h-1zM17 25h3v1h-3zM21 25h1v1h-1zM23 25h1v1h-1zM25 25h3v1h-3zM30 25h1v1h-1zM32 25h1v1h-1zM35 25h2v1h-2zM1 26h3v1h-3zM5 26h3v1h-3zM11 26h2v1h-2zM18 26h1v1h-1zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM32 26h1v1h-1zM34 26h1v1h-1zM0 27h1v1h-1zM2 27h2v1h-2zM5 27h1v1h-1zM9 27h2v1h-2zM13 27h1v1h-1zM15 27h1v1h-1zM19 27h1v1h-1zM24 27h1v1h-1zM26 27h2v1h-2zM29 27h1v1h-1zM31 27h1v1h-1zM33 27h1v1h-1zM35 27h1v1h-1zM2 28h3v1h-3zM6 28h5v1h-5zM16 28h1v1h-1zM18 28h4v1h-4zM23 28h3v1h-3zM28 28h7v1h-7zM36 28h1v1h-1zM8 29h2v1h-2zM11 29h1v1h-1zM17 29h1v1h-1zM20 29h4v1h-4zM25 29h4v1h-4zM32 29h3v1h-3zM36 29h1v1h-1zM0 30h7v1h-7zM8 30h6v1h-6zM16 30h5v1h-5zM22 30h1v1h-1zM25 30h1v1h-1zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h2v1h-2zM35 30h2v1h-2zM0 31h1v1h-1zM6 31h1v1h-1zM10 31h1v1h-1zM14 31h1v1h-1zM16 31h1v1h-1zM18 31h1v1h-1zM23 31h2v1h-2zM28 31h1v1h-1zM32 31h2v1h-2zM35 31h2v1h-2zM0 32h1v1h-1zM2 32h3v1h-3zM6 32h1v1h-1zM12 32h2v1h-2zM16 32h1v1h-1zM18 32h1v1h-1zM21 32h3v1h-3zM26 32h1v1h-1zM28 32h6v1h-6zM0 33h1v1h-1zM2 33h3v1h-3zM6 33h1v1h-1zM8 33h2v1h-2zM14 33h1v1h-1zM16 33h1v1h-1zM18 33h2v1h-2zM22 33h1v1h-1zM30 33h1v1h-1zM33 33h2v1h-2zM0 34h1v1h-1zM2 34h3v1h-3zM6 34h1v1h-1zM8 34h6v1h-6zM16 34h4v1h-4zM21 34h1v1h-1zM25 34h1v1h-1zM27 34h2v1h-2zM30 34h4v1h-4zM35 34h1v1h-1zM0 35h1v1h-1zM6 35h1v1h-1zM9 35h1v1h-1zM13 35h1v1h-1zM15 35h2v1h-2zM19 35h1v1h-1zM23 35h3v1h-3zM32 35h3v1h-3zM0 36h7v1h-7zM9 36h1v1h-1zM11 36h1v1h-1zM13 36h1v1h-1zM16 36h2v1h-2zM21 36h5v1h-5zM31 36h6v1h-6z"/></svg><img src="/img/cuervo-negro.webp" alt=""></div><img class="ficha-foto" src="/img/n/duelo-espalda.webp" alt="Camiseta Duelo, espalda"></div><p class="codigo">OC-2026-0007-B04D</p>`;
-function fichaInicial() { $('ficha').className = 'ficha ejemplo'; $('ficha').innerHTML = `${qrSvg}<div class="estado"><i></i> ASÍ SE VE UNA FICHA</div><h3>Camiseta Duelo</h3><dl><dt>Edición</dt><dd>07 de 100</dd><dt>Colección</dt><dd>Origen</dd><dt>Calidad</dt><dd>Aprobada</dd><dt>Escaneos</dt><dd>3</dd></dl><p style="color:#cfc7be;margin:0">Escribe el código de tu prenda para ver la suya.</p>`; }
+function fichaInicial() { $('ficha').className = 'ficha ejemplo'; $('ficha').innerHTML = `${qrSvg}<div class="estado demo">EJEMPLO DEMOSTRATIVO</div><h3>Camiseta Duelo</h3><dl><dt>Edición</dt><dd>07 de 100</dd><dt>Colección</dt><dd>Origen</dd><dt>Calidad</dt><dd>Aprobada</dd><dt>Escaneos</dt><dd>3</dd></dl><p style="color:#cfc7be;margin:0">Estos datos son de muestra. Escribe el código de tu prenda para ver la suya.</p>`; }
 fichaInicial();
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $('formQr').addEventListener('submit', e => {
@@ -509,13 +564,18 @@ $('formSus').addEventListener('submit', e => {
 
 /* ---------------- El perchero, los looks, la vitrina y el escenario ---------------- */
 // percha vista por dentro del cuello: [borde del cuello en % del alto, ancho en % del ancho]
+/* altura de los hombros en cada foto del perchero (px sobre 800, frente y espalda): con esto todas las prendas
+   quedan con los hombros a la misma altura bajo el gancho, sin importar si la foto trae capucha o más gancho arriba */
+const HOMBRO = { 'hoodie-rojo': [179, 164], luna: [121, 121], tormenta: [125, 120], sport: [143, 149], arte: [126, 117], camisa: [152, 162], camisilla: [118, 120], body: [115, 116] };
+// dónde empieza el gancho dentro de cada foto (frente y espalda): el gancho dibujado termina justo ahí y no se ve por detrás de la prenda
+const PUNTA = { 'hoodie-rojo': [29, 0], luna: [6, 15], tormenta: [10, 8], sport: [0, 16], arte: [11, 5], camisa: [0, 46], camisilla: [9, 13], body: [14, 0] };
+const finGancho = f => { const h = HOMBRO[f] || [121, 121], q = PUNTA[f] || [10, 10]; return Math.max(q[0] - h[0], q[1] - h[1]); };
 const INTERIOR = { luna: [4.12, 30], tormenta: [3.88, 30], sport: [4.0, 30], arte: [4.12, 30], camisilla: [2.89, 25] };
-const PERCHA_DENTRO = `<svg viewBox="0 0 100 26" aria-hidden="true"><defs><linearGradient id="gMad2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4038"/><stop offset=".45" stop-color="#2a231e"/><stop offset="1" stop-color="#120e0c"/></linearGradient><linearGradient id="gMet2" x1="0" x2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset=".45" stop-color="#cfcfcf"/><stop offset="1" stop-color="#5c5c5c"/></linearGradient></defs><path d="M50 0 V16" stroke="url(#gMet2)" stroke-width="4" stroke-linecap="round"/><path d="M0 23 Q50 11 100 23 L100 26 Q50 16.5 0 26 Z" fill="url(#gMad2)"/><circle cx="50" cy="16.6" r="2.6" fill="#c9c9c9"/></svg>`;
 const GANCHO = `<svg class="gancho" viewBox="0 0 200 92" aria-hidden="true"><defs><linearGradient id="gMetal" x1="0" x2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset=".45" stop-color="#cfcfcf"/><stop offset="1" stop-color="#5c5c5c"/></linearGradient><linearGradient id="gMadera" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2724"/><stop offset="1" stop-color="#121010"/></linearGradient></defs><path d="M100 92 V36 C100 30 111 29 111 20 A11 11 0 1 0 89 20 Q89 23 91 24" fill="none" stroke="url(#gMetal)" stroke-width="3.4" stroke-linecap="round"/></svg>`;
 // parte del gancho que pasa por delante del tubo (la cola queda detrás, tapada por el tubo)
 const GANCHO_FRENTE = `<svg class="gancho-frente" viewBox="0 0 200 92" aria-hidden="true"><path d="M100 40 V36 C100 30 111 29 111 20 A11 11 0 0 0 103 9.4" fill="none" stroke="url(#gMetal)" stroke-width="3.4" stroke-linecap="round"/></svg>`;
 if (!PERCHERO.length) $('perchero').hidden = true;
-$('ganchos').innerHTML = PERCHERO.map(id => { const p = porId(id), f = p.percha || p.id; const etq = p.sello && p.selloClase !== 'oro' ? p.sello : (p.edicion ? `QUEDAN ${p.edicion[1]}` : ''); return `<li><button class="prenda" data-perchero="${id}" aria-label="${p.nombre}, ${pesos(p.precio)}"><i class="tramo" aria-hidden="true"></i>${GANCHO_FRENTE}<span class="colgado">${GANCHO}<span class="cuerpo-prenda"><img class="frente${p.colgada ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgada || f + '-frente'))}" alt="" loading="lazy" decoding="async"><img class="atras${p.colgadaAtras ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgadaAtras || f + '-espalda'))}" alt="" loading="lazy" decoding="async">${INTERIOR[id] && !p.colgada ? `<span class="percha-dentro" style="top:${INTERIOR[id][0]}%;width:${INTERIOR[id][1]}%">${PERCHA_DENTRO}</span>` : ''}${etq ? `<span class="etiqueta ${p.selloClase === 'rojo' ? 'rojo' : ''}" style="top:calc(${p.colgada ? 13 : INTERIOR[id] ? INTERIOR[id][0] : 4}% + 34px)">${etq.toUpperCase()}</span>` : ''}</span></span><span class="nombre-colgado">${p.nombre.replace(/^(Camiseta|Crop top) /, '')}</span><span class="precio-colgado">${pesos(p.precio)}</span></button></li>`; }).join('');
+$('ganchos').innerHTML = PERCHERO.map(id => { const p = porId(id), f = p.percha || p.id; const etq = p.sello && p.selloClase !== 'oro' ? p.sello : (p.edicion ? `QUEDAN ${p.edicion[1]}` : ''); return `<li><button class="prenda" data-perchero="${id}" style="--hf:${(HOMBRO[f] || [121])[0]};--he:${(HOMBRO[f] || [121, 121])[1]};--dg:${finGancho(f)}" aria-label="${p.nombre}, ${pesos(p.precio)}"><i class="tramo" aria-hidden="true"></i>${GANCHO_FRENTE}<span class="colgado">${GANCHO}<span class="cuerpo-prenda"><img class="frente${p.colgada ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgada || f + '-frente'))}" alt="" loading="lazy" decoding="async"><img class="atras${p.colgadaAtras ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgadaAtras || f + '-espalda'))}" alt="" loading="lazy" decoding="async">${etq ? `<span class="etiqueta ${p.selloClase === 'rojo' ? 'rojo' : ''}" style="top:calc(${p.colgada ? 13 : INTERIOR[id] ? INTERIOR[id][0] : 4}% + 34px - var(--hf) / 8 * 1% + var(--sube-px))">${etq.toUpperCase()}</span>` : ''}</span></span><span class="nombre-colgado">${p.nombre.replace(/^(Camiseta|Crop top) /, '')}</span><span class="precio-colgado">${pesos(p.precio)}</span></button></li>`; }).join('');
 // al deslizar el perchero las prendas se mecen
 (() => { const g = $('ganchos'); let t = 0, x0 = g.scrollLeft; g.addEventListener('scroll', () => { const v = g.scrollLeft - x0; x0 = g.scrollLeft; if (Math.abs(v) < 2) return; g.style.setProperty('--empuje', `${Math.max(-5, Math.min(5, -v * .25))}deg`); g.classList.add('meciendo'); clearTimeout(t); t = setTimeout(() => g.classList.remove('meciendo'), 120); }, { passive: true }); })();
 
@@ -817,27 +877,28 @@ enVentana('scroll', revisarCab, { passive: true }); revisarCab();
   // después de esconderse, no vuelve a salir de inmediato por la inercia de la rueda
   let calma = 0;
   const soltar = () => { clearTimeout(t); if (fijo || esc.classList.contains('visto')) calma = Date.now() + 1500; fijo = false; pag.classList.add('vuelve'); pag.style.transform = ''; extra = 0; setTimeout(() => { if (!extra) esc.classList.remove('visto'); }, 300); };
-  // cuando aparece el cuervo se queda 2,5 s para alcanzar a leerlo, aunque se siga girando la rueda (no se alarga);
+  // cuando aparece el cuervo se queda 2,3 s: ~1 s para despertarse en la hamaca y el resto para leer el chiste, aunque se siga girando la rueda (no se alarga);
   // si todavía no aparece, la página vuelve enseguida
   let fijo = false;
   const esperar = () => {
     if (fijo) return;
     clearTimeout(t);
-    if (esc.classList.contains('visto')) { fijo = true; t = setTimeout(() => { fijo = false; soltar(); }, 2500); }
+    if (esc.classList.contains('visto')) { fijo = true; t = setTimeout(() => { fijo = false; soltar(); }, 2300); }
     else t = setTimeout(soltar, 220);
   };
   const empujar = d => {
     if (Date.now() < calma) return;
     extra = Math.min(230, extra + d * .55); pag.classList.remove('vuelve');
     pag.style.transform = `translateY(${-extra}px)`;
-    if (extra > 70 && !esc.classList.contains('visto')) { ponerChiste(); esc.classList.add('visto'); }
+    // al aparecer, la página sube del todo (con rebote) para que se vea la hamaca completa aunque el empujón sea corto
+    if (extra > 70 && !esc.classList.contains('visto')) { ponerChiste(); esc.classList.add('visto'); extra = 230; pag.classList.add('vuelve'); pag.style.transform = 'translateY(-230px)'; }
     esperar();
   };
   $('escSubir').addEventListener('click', () => { soltar(); scrollTo({ top: 0, behavior: 'smooth' }); });
   enVentana('wheel', e => { if (e.target.closest && e.target.closest('#chat, #pdp')) return; if (e.deltaY > 0 && alFinal() && !capa && $('escenario').hidden) empujar(Math.min(e.deltaY, 120)); else if (e.deltaY < 0 && extra) soltar(); }, { passive: true });
   let y0 = null;
   enVentana('touchstart', e => { y0 = alFinal() && !e.target.closest('#chat, #pdp') ? e.touches[0].clientY : null; }, { passive: true });
-  enVentana('touchmove', e => { if (y0 == null || capa || !$('escenario').hidden) return; const d = y0 - e.touches[0].clientY; if (d > 0 && alFinal()) { extra = 0; empujar(d * 1.4); } }, { passive: true });
+  enVentana('touchmove', e => { if (y0 == null || capa || !$('escenario').hidden) return; const d = y0 - e.touches[0].clientY; if (d > 0 && alFinal() && !esc.classList.contains('visto')) { extra = 0; empujar(d * 1.4); } }, { passive: true });
   enVentana('touchend', () => { if (extra) esperar(); y0 = null; }, { passive: true });
 })();
 
@@ -905,12 +966,25 @@ function pdpFotosHtml(p) {
   return fs.map(([f, t, c]) => `<figure class="pdp-foto ${c || ''}"><img src="${IMG(f)}" alt="${p.nombre}, ${t.toLowerCase()}"><figcaption>${t}</figcaption></figure>`).join('');
 }
 const PROMESAS = ['Tela firme que se siente pesada, no barata', 'Diseños con historia, hechos en Medellín', 'Aguanta uso, lavadas y calle sin deformarse', 'Numerada: nadie más tiene la tuya'];
+/* tallas del producto sugerido: si hay una sola, una etiqueta como las del perchero; si hay varias, fichas para elegir */
+/* talla única: en vez de un botón, la tirilla colgando que se mece; el botón oculto queda elegido para el carrito */
+const tirillaUnica = (t, n, attr) => `<button type="button" hidden ${attr}="${t}" aria-pressed="${n > 0}"></button><span class="otro-etq etq-unica${n > 0 ? '' : ' agotada'}"><i aria-hidden="true"></i>${t === 'Única' ? 'Talla única' : 'Talla ' + t}${n > 0 ? '' : ' · agotada'}</span>`;
+function tallasOtro(p) {
+  const ts = Object.entries(p.tallas).filter(x => x[1]).map(([t]) => t);
+  if (ts.length === 1) return `<input type="hidden" id="pdpOtroTalla" value="${ts[0]}"><span class="otro-etq"><i aria-hidden="true"></i>${ts[0] === 'Única' ? 'Talla única' : 'Talla ' + ts[0]}</span>`;
+  return `<input type="hidden" id="pdpOtroTalla" value="${ts[0]}"><span class="otro-tallas" role="radiogroup" aria-label="Talla">${ts.map((t, i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-otrotalla="${t}">${t}</button>`).join('')}</span>`;
+}
 function abrirProducto(p) {
   pdpLook = null; if ($('pdpCompT')) $('pdpCompT').textContent = 'Completa el look';
   pdpP = p; pdpCant = 1; const tallas = Object.entries(p.tallas), una = tallas.length === 1; pdpTalla = una ? tallas[0][0] : null;
   const f = FICHA[p.cat] || FICHA.Camisetas, look = LOOK_DE[p.id];
   const desc = p.antes ? Math.round((1 - p.precio / p.antes) * 100) : 0, nuevo = NUEVO.includes(p.id);
-  const otro = PRODUCTOS.find(x => x.cat !== p.cat && x.id !== p.id && (p.cat === 'Headwear' ? x.cat === 'Camisetas' : x.cat === 'Headwear'));
+  // sugerido distinto cada vez: cualquier prenda de otra categoría que tenga tallas disponibles
+  const candidatos = PRODUCTOS.filter(x => x.id !== p.id && x.cat !== p.cat && x.tallas && Object.values(x.tallas).some(n => n > 0));
+  // primero una categoría al azar (así no salen siempre gorras, que son muchas) y luego una prenda de esa categoría
+  const cats = [...new Set(candidatos.map(x => x.cat))], catSug = cats[Math.floor(Math.random() * cats.length)];
+  const deCat = candidatos.filter(x => x.cat === catSug);
+  const otro = deCat.length ? deCat[Math.floor(Math.random() * deCat.length)] : null;
   const comp = PRODUCTOS.filter(x => x.id !== p.id).sort((a, b) => (a.cat === p.cat) - (b.cat === p.cat)).slice(0, 8);
   const hoy = new Date(); hoy.setDate(hoy.getDate() + (hoy.getHours() >= 14 ? 1 : 0)); if (hoy.getDay() === 0) hoy.setDate(hoy.getDate() + 1);
   const despacho = hoy.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -924,15 +998,15 @@ function abrirProducto(p) {
     <div class="pdp-cuerpo">
       ${look ? '<p class="modelo">El modelo mide 1,80 m y tiene talla M.</p>' : ''}
       ${p.colores ? `<p class="pdp-etq">Color: <span id="pdpColor">${nombreColor(p)}</span></p><div class="pdp-colores" role="group" aria-label="Colores">${p.colores.map((c, i) => `<button data-pcolor="${i}" aria-pressed="${(colorDe[p.id] || 0) === i}" aria-label="${c[2]}" title="${c[2]}"><img src="${IMG(c[3])}" alt=""></button>`).join('')}</div>` : ''}
-      <div class="pdp-tallas-cab"><p class="pdp-etq">Talla <span id="pdpTallaSel">${una ? tallas[0][0] : ''}</span></p>${p.cat !== 'Headwear' ? '<div class="pdp-ayuda-talla"><button id="pdpMiTalla" aria-expanded="false" aria-controls="pdpCalc">Encontrar mi talla</button><button id="pdpGuia">Guía de talla</button></div>' : ''}</div>
+      <div class="pdp-tallas-cab"><p class="pdp-etq">Talla <span id="pdpTallaSel"></span></p>${p.cat !== 'Headwear' ? '<div class="pdp-ayuda-talla"><button id="pdpMiTalla" aria-expanded="false" aria-controls="pdpCalc">Encontrar mi talla</button><button id="pdpGuia">Guía de talla</button></div>' : ''}</div>
       ${p.cat !== 'Headwear' ? `<form class="pdp-calc" id="pdpCalc" hidden><p>Te sugerimos una talla según tu cuerpo y cómo te gusta que te quede.</p><div class="pdp-calc-campos"><label>Estatura (cm)<input name="alto" type="number" inputmode="numeric" min="140" max="210" placeholder="175" required></label><label>Peso (kg)<input name="peso" type="number" inputmode="numeric" min="35" max="160" placeholder="70" required></label><label>Me gusta<select name="ajuste"><option value="0">Como en la foto</option><option value="-1">Más ajustada</option><option value="1">Más holgada</option></select></label></div><button class="pdp-btn negro" type="submit">Ver mi talla</button><output id="pdpCalcRes" aria-live="polite"></output></form>` : ''}
-      <div class="pdp-tallas"><div class="grupo" role="group" aria-label="Tallas">${tallas.map(([t, n]) => `<button data-ptalla="${t}" ${n ? '' : 'disabled'} aria-pressed="${una}" aria-label="Talla ${t}${n ? '' : ', agotada'}">${t}</button>`).join('')}</div></div>
-      <p id="pdpTallaInfo">${una ? 'Talla única' : 'Elige tu talla. Las tachadas están agotadas.'}</p>
+      <div class="pdp-tallas"><div class="grupo" role="group" aria-label="Tallas">${una ? tirillaUnica(tallas[0][0], tallas[0][1], 'data-ptalla') : tallas.map(([t, n]) => `<button data-ptalla="${t}" ${n ? '' : 'disabled'} aria-pressed="false" aria-label="Talla ${t}${n ? '' : ', agotada'}">${t}</button>`).join('')}</div></div>
+      <p id="pdpTallaInfo"${una ? ' hidden' : ''}>Elige tu talla. Las tachadas están agotadas.</p>
       <div class="pdp-compra"><div class="pdp-cant"><button data-pcant="-1" aria-label="Quitar una">−</button><output id="pdpCant" aria-live="polite">1</output><button data-pcant="1" aria-label="Agregar una">+</button></div><button class="pdp-btn negro" id="pdpAgregar">AGREGAR AL CARRITO</button></div>
       <button class="pdp-btn" id="pdpYa">COMPRAR AHORA</button>
       <p class="pdp-despacho"><svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Se despacha el ${despacho}</p>
     </div>
-    ${otro ? `<p class="pdp-interesa-t">Te puede interesar</p><div class="pdp-interesa"><img src="${IMG(fotoColor(otro))}" alt=""><div><b>${otro.nombre}</b><select id="pdpOtroTalla" aria-label="Talla">${Object.entries(otro.tallas).filter(x => x[1]).map(([t]) => `<option>${t}</option>`).join('')}</select><span class="p">${pesos(otro.precio)}</span></div><button data-potroagr="${otro.id}">+ Agregar</button></div>` : ''}
+    ${otro ? `<p class="pdp-interesa-t">Te puede interesar</p><div class="pdp-interesa"><a class="otro-ir" href="#" data-potro="${otro.id}" aria-label="Ver ${otro.nombre}"><img src="${IMG(fotoColor(otro))}" alt=""></a><div><a class="otro-ir otro-nombre" href="#" data-potro="${otro.id}"><b>${otro.nombre}</b></a>${tallasOtro(otro)}<span class="p">${pesos(otro.precio)}</span></div><button data-potroagr="${otro.id}">+ Agregar</button></div>` : ''}
     <p class="nota-ia pdp-nota-ia">Algunas imágenes pueden incluir elementos generados o editados con IA. <a href="/uso-ia">Más información</a></p>
     <ul class="pdp-promesas">${PROMESAS.map(t => `<li><img src="/img/cuervo-blanco.webp" alt="">${t}</li>`).join('')}</ul>
     <div class="pdp-cajas"><div><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><p style="margin:0"><b>Garantía</b><span>Si llega con un defecto, te la cambiamos o te devolvemos el dinero.</span></p></div><div>${ICO_PDP.envio}<p style="margin:0"><b>Envíos</b><span>Gratis desde $250.000 a toda Colombia.</span></p></div></div>
@@ -1056,6 +1130,8 @@ $('pdp').addEventListener('click', e => {
   }
   if (e.target.closest('#pdpGuia')) { const g = $('pdpGuiaDet'); g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const q = e.target.closest('[data-pcant]'); if (q) { pdpCant = Math.max(1, Math.min(5 - carrito.length || 1, pdpCant + +q.dataset.pcant)); $('pdpCant').textContent = pdpCant; return; }
+  const ot = e.target.closest('[data-otrotalla]');
+  if (ot) { $('pdpOtroTalla').value = ot.dataset.otrotalla; ot.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b === ot)); return; }
   const oa = e.target.closest('[data-potroagr]'); if (oa) { agregar(porId(oa.dataset.potroagr), $('pdpOtroTalla').value); return; }
   const car = e.target.closest('[data-pcar]'); if (car) { const c = $('pdpCompleta'); c.scrollBy({ left: c.clientWidth * .8 * +car.dataset.pcar, behavior: 'smooth' }); return; }
   const ya = e.target.closest('#pdpYa');
@@ -1068,7 +1144,7 @@ $('pdp').addEventListener('click', e => {
     if (ya) { cerrarProducto(); setTimeout(() => abrir('carrito'), 350); }
     return;
   }
-  const o = e.target.closest('[data-potro]'); if (o) { const q = porId(o.dataset.potro); conCarga((q.colores ? [fotoColor(q), atrasColor(q)] : q.fotos).map(IMG), () => abrirProducto(q)); }
+  const o = e.target.closest('[data-potro]'); if (o) { e.preventDefault(); const q = porId(o.dataset.potro); conCarga((q.colores ? [fotoColor(q), atrasColor(q)] : q.fotos).map(IMG), () => abrirProducto(q)); }
 });
 
 /* ---------------- Scroll como en El Rincón Dulce: barra de secciones, aparecer, carruseles solos, carrito flotante ---------------- */
@@ -1206,7 +1282,7 @@ $('pdp').addEventListener('click', e => {
     if (tiene(t, 'encontrar', 'busco', 'buscando', 'recomienda', 'regalo')) { const ids = buscarProductos(texto); if (ids.length) return [{ html: 'Mira lo que encontré:' }, { ids }]; return [{ html: '¡Claro! ¿Qué estás buscando? Por ejemplo: <b>camiseta negra</b>, <b>hoodie azul</b>, <b>gorra</b> o <b>bucket</b>.' }]; }
     const ids = buscarProductos(texto);
     if (ids.length) return [{ html: ids.length === 1 ? '¿Es esta la que buscas?' : 'Mira, de eso tenemos:' }, { ids }];
-    return [{ html: 'Todavía no sé responder eso. Te puedo ayudar con pedidos, tallas, envíos, cambios o a buscar una prenda.' }, { chips: CHIPS }];
+    return [{ html: '<img class="ch-duda" src="/img/cuervo/cuervo-duda.webp" alt="">Todavía no sé responder eso. Te puedo ayudar con pedidos, tallas, envíos, cambios o a buscar una prenda.' }, { chips: CHIPS }];
   }
   let ocupado = false;
   function responder(texto) {
