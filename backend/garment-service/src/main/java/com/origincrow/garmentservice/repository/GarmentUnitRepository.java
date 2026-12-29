@@ -26,6 +26,13 @@ public interface GarmentUnitRepository extends JpaRepository<GarmentUnit, Long> 
 
     List<GarmentUnit> findByUbicacionActual(String ubicacionActual);
 
+    /** Prendas que se pueden comprar ya en la tienda online (stock público). */
+    List<GarmentUnit> findByEstadoComercialAndEstadoProduccionAndUbicacionActualInOrderByNumeroEdicionAsc(
+            String estadoComercial,
+            String estadoProduccion,
+            Collection<String> ubicaciones
+    );
+
     boolean existsByCollectionIdAndNumeroEdicion(Long collectionId, Integer numeroEdicion);
 
     /**

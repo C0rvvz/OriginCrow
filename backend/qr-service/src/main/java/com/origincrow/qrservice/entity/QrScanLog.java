@@ -16,7 +16,8 @@ import java.time.LocalDateTime;
 /**
  * Registro de cada escaneo público de un QR. Sirve para detectar copias: un QR auténtico
  * escaneado muchas veces, o muchos códigos inventados (NO_ENCONTRADO), son señales de falsificación.
- * No guarda datos de quien escanea.
+ * Un escaneo anónimo no guarda datos de quien escanea; si el cliente verificó la prenda con
+ * su sesión iniciada, se guarda su id para mostrarle "mis prendas escaneadas".
  */
 @Getter
 @Setter
@@ -24,7 +25,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "qr_scan_logs", indexes = {
         @Index(name = "idx_qr_scan_logs_qr_token", columnList = "qr_token_id"),
-        @Index(name = "idx_qr_scan_logs_fecha", columnList = "fecha")
+        @Index(name = "idx_qr_scan_logs_fecha", columnList = "fecha"),
+        @Index(name = "idx_qr_scan_logs_customer", columnList = "customer_id")
 })
 public class QrScanLog {
 
@@ -49,4 +51,8 @@ public class QrScanLog {
 
     @Column(nullable = false)
     private LocalDateTime fecha;
+
+    /** Cliente que escaneó con su sesión iniciada; vacío en los escaneos anónimos. */
+    @Column(name = "customer_id")
+    private Long customerId;
 }

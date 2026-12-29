@@ -26,6 +26,8 @@ import java.util.Optional;
  * 2. Busca la regla de acceso de la ruta; si no hay, rechaza (denegar por defecto).
  * 3. Si la ruta no es pública, valida el token con auth-service.
  * 4. Verifica el rol y reenvía el usuario a los microservicios en cabeceras confiables.
+ * 5. Zero Trust: si Cloudflare Access está configurado, las cuentas del equipo solo pasan si la petición
+ *    trae un token de Access válido (entraron por el sitio del administrador) y del mismo correo.
  */
 public class GatewayAuthFilter extends OncePerRequestFilter {
 
@@ -38,10 +40,19 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
 
     private final AccessPolicy accessPolicy;
     private final AuthValidationClient authValidationClient;
+    private final CloudflareAccessVerifier access;
+    private final boolean mismoCorreo;
 
     public GatewayAuthFilter(AccessPolicy accessPolicy, AuthValidationClient authValidationClient) {
+        this(accessPolicy, authValidationClient, new CloudflareAccessVerifier("", ""), true);
+    }
+
+    public GatewayAuthFilter(AccessPolicy accessPolicy, AuthValidationClient authValidationClient,
+                             CloudflareAccessVerifier access, boolean mismoCorreo) {
         this.accessPolicy = accessPolicy;
         this.authValidationClient = authValidationClient;
+        this.access = access;
+        this.mismoCorreo = mismoCorreo;
     }
 
     @Override
@@ -92,8 +103,23 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
                     "Debe iniciar sesión para acceder a este recurso");
             case FORBIDDEN -> writeError(response, HttpServletResponse.SC_FORBIDDEN,
                     "No tiene permisos para acceder a este recurso");
-            case ALLOW -> filterChain.doFilter(new TrustedHeadersRequest(request, user), response);
+            case ALLOW -> {
+                if (!pasaZeroTrust(request, user)) {
+                    writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                            "Las cuentas del equipo solo funcionan desde el panel protegido del administrador");
+                    return;
+                }
+                filterChain.doFilter(new TrustedHeadersRequest(request, user), response);
+            }
         }
+    }
+
+    /** Clientes y rutas públicas pasan igual; las cuentas del equipo necesitan el token de Cloudflare Access. */
+    boolean pasaZeroTrust(HttpServletRequest request, AuthenticatedUser user) {
+        if (!access.activo() || user == null || !Roles.STAFF.contains(user.rol())) return true;
+        return access.verificar(request.getHeader(CloudflareAccessVerifier.HEADER))
+                .map(id -> !mismoCorreo || (user.correo() != null && id.correo().equalsIgnoreCase(user.correo())))
+                .orElse(false);
     }
 
     private String extractToken(HttpServletRequest request) {

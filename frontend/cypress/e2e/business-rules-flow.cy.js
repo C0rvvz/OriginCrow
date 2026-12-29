@@ -1,5 +1,5 @@
 describe("Parte 2 - Reglas de negocio entre servicios (HU14, HU15, HU16, HU17)", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
   const timestamp = Date.now();
 
   let collectionId;

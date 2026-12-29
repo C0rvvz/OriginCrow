@@ -1,0 +1,105 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: config-service
+  namespace: origin-crow
+  labels:
+    app: config-service
+    capa: config
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: config-service
+  template:
+    metadata:
+      labels:
+        app: config-service
+        capa: config
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: config-service
+        image: ghcr.io/c0rvvz/origincrow-config-service:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8888
+          name: http
+        env:
+        - name: CONFIG_USER
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_USER
+              optional: true
+        - name: CONFIG_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_PASSWORD
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 320Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          httpGet: &id001
+            path: /actuator/health
+            port: 8888
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 20
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: config-service
+              topologyKey: kubernetes.io/hostname
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: config-service
+  namespace: origin-crow
+  labels:
+    app: config-service
+    capa: config
+spec:
+  type: ClusterIP
+  selector:
+    app: config-service
+  ports:
+  - name: http
+    port: 8888
+    targetPort: 8888

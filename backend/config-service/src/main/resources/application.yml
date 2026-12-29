@@ -1,0 +1,30 @@
+server:
+  port: 8888
+  error:
+    include-stacktrace: never
+
+spring:
+  application:
+    name: config-service
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # Carpeta con la configuración. En Kubernetes o con Ansible se puede montar otra con CONFIG_UBICACION.
+          search-locations: ${CONFIG_UBICACION:classpath:/configuracion}
+  security:
+    user:
+      name: ${CONFIG_USER:origin}
+      # Sin CONFIG_PASSWORD, Spring genera una al azar en cada arranque (nadie entra por error)
+      password: ${CONFIG_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

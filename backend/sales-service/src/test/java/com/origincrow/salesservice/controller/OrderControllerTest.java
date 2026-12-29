@@ -44,6 +44,28 @@ class OrderControllerTest {
     @MockitoBean
     private OrderService orderService;
 
+    @MockitoBean
+    private com.origincrow.salesservice.seguridad.CaptchaService captcha;
+
+    @Test
+    @DisplayName("Sin la verificación 'no soy un robot' no aparta prendas ni cobra")
+    void sinCaptchaNoHacePedidoNiPago() throws Exception {
+        org.mockito.Mockito.doThrow(new com.origincrow.salesservice.seguridad.CaptchaException("Confirma que no eres un robot y vuelve a intentarlo."))
+                .when(captcha).validar(org.mockito.ArgumentMatchers.isNull(), any());
+        mockMvc.perform(post("/api/orders").header("X-User-Id", "10").header("X-User-Role", "CLIENTE")
+                        .contentType(APPLICATION_JSON).content(VALID_ORDER))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CAPTCHA"));
+        mockMvc.perform(post("/api/orders/5/pay").header("X-User-Id", "10").header("X-User-Role", "CLIENTE")
+                        .contentType(APPLICATION_JSON).content("{\"metodoPago\":\"TARJETA\",\"simularResultado\":\"APROBADO\"}"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(orderService);
+        mockMvc.perform(post("/api/orders").header("X-User-Id", "10").header("X-User-Role", "CLIENTE")
+                        .header("X-Captcha", "token-bueno").header("X-Real-IP", "1.2.3.4")
+                        .contentType(APPLICATION_JSON).content(VALID_ORDER));
+        org.mockito.Mockito.verify(captcha).validar("token-bueno", "1.2.3.4");
+    }
+
     @Test
     @DisplayName("POST /api/orders crea el pedido con el usuario que envía el gateway y responde 201")
     void createsOrderWithGatewayUser() throws Exception {
@@ -134,6 +156,7 @@ class OrderControllerTest {
                 null, null, null, null, null, LocalDateTime.now(), LocalDateTime.now().plusMinutes(30),
                 null, null, null,
                 List.of(new com.origincrow.salesservice.dto.OrderItemResponse(1L, 101L, 7L, "Camiseta", "M",
-                        "Negro", 1, new BigDecimal("120000"), "RESERVADA")));
+                        "Negro", 1, new BigDecimal("120000"), "RESERVADA")),
+                new BigDecimal("120000"), BigDecimal.ZERO, BigDecimal.ZERO, null, 1800L);
     }
 }

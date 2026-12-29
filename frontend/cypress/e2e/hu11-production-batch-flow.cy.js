@@ -1,5 +1,5 @@
 describe("HU11 - Crear lote de producción", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
 
   it("debe crear un lote de producción, generar prendas y bloquear si supera el límite del producto", () => {
     const timestamp = Date.now();

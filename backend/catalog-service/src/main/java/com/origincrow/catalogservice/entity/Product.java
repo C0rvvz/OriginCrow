@@ -44,4 +44,32 @@ public class Product {
     @ManyToOne
     @JoinColumn(name = "design_id", nullable = false)
     private Design design;
+
+    // ---------- Datos de la tienda online (Parte 4) ----------
+
+    /** Identificador corto para la URL de la tienda (ej. "camiseta-duelo"). */
+    @Column(unique = true, length = 60)
+    private String slug;
+
+    /** Precio antes del descuento; vacío si no hay descuento. */
+    @Column(name = "precio_anterior")
+    private BigDecimal precioAnterior;
+
+    /** Etiqueta que se muestra en la tarjeta (ej. "Nuevo", "Más vendida"). */
+    @Column(length = 40)
+    private String sello;
+
+    /** Estilo de la etiqueta: oro o rojo. */
+    @Column(name = "sello_tipo", length = 10)
+    private String selloTipo;
+
+    /** Fotos del producto en JSON (frente, espalda, colgada, detalles...), lo interpreta el frontend. */
+    @Column(columnDefinition = "TEXT")
+    private String media;
+
+    /** Si sale en "El drop" de la página de inicio. */
+    private Boolean destacado;
+
+    /** Orden de aparición en la tienda (menor primero). */
+    private Integer orden;
 }

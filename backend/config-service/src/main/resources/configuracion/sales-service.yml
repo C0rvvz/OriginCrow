@@ -1,0 +1,4 @@
+# Solo para sales-service. Valores por defecto de negocio (el .env puede cambiarlos).
+app:
+  pedidos:
+    nota: "Las prendas de un pedido sin pagar se guardan ORDER_RESERVATION_MINUTES minutos (30 por defecto)."

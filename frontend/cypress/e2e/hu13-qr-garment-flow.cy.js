@@ -1,5 +1,5 @@
 describe("HU13 - Generar QR único para prenda individual", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
 
   it("debe generar un QR único para una prenda, consultarlo públicamente y bloquear duplicados", () => {
     const timestamp = Date.now();

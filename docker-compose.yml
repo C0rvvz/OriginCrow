@@ -2,6 +2,7 @@ services:
   mysql:
     image: mysql:8.0
     container_name: origin-crow-mysql
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_USER: ${MYSQL_USER}
@@ -18,15 +19,46 @@ services:
       timeout: 5s
       retries: 10
 
+  # Configuración centralizada (Spring Cloud Config). Solo la ven los microservicios, nunca internet.
+  config-service:
+    build:
+      context: ./backend/config-service
+    container_name: config-service
+    restart: unless-stopped
+    environment:
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8888/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
   auth-service:
     build:
       context: ./backend/auth-service
     container_name: auth-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       APP_JWT_SECRET: ${APP_JWT_SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       ADMIN_NOMBRE: ${ADMIN_NOMBRE:-Administrador Origin Crow}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:5173}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Origin Crow}
+      SALES_SERVICE_URL: http://sales-service:8087
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_auth_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
@@ -39,10 +71,20 @@ services:
     build:
       context: ./backend/catalog-service
     container_name: catalog-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_catalog_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      # Imágenes del estudio de diseño: quedan en la carpeta "archivos" del proyecto en tu PC
+      APP_FILES_DIR: /data/archivos
+    volumes:
+      - ./archivos:/data/archivos
     depends_on:
       mysql:
         condition: service_healthy
@@ -51,7 +93,13 @@ services:
     build:
       context: ./backend/garment-service
     container_name: garment-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_garment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
@@ -63,11 +111,18 @@ services:
     build:
       context: ./backend/qr-service
     container_name: qr-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_qr_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
       APP_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      APP_QR_VERIFY_PATH: ${QR_VERIFY_PATH:-}
       CATALOG_SERVICE_URL: http://catalog-service:8082
       GARMENT_SERVICE_URL: http://garment-service:8083
     depends_on:
@@ -78,7 +133,13 @@ services:
     build:
       context: ./backend/production-service
     container_name: production-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_production_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
@@ -96,7 +157,13 @@ services:
     build:
       context: ./backend/inventory-service
     container_name: inventory-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
@@ -111,7 +178,15 @@ services:
     build:
       context: ./backend/sales-service
     container_name: sales-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/origin_sales_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
@@ -119,6 +194,8 @@ services:
       CATALOG_SERVICE_URL: http://catalog-service:8082
       # Minutos que se guardan las prendas de un pedido online sin pagar
       ORDER_RESERVATION_MINUTES: ${ORDER_RESERVATION_MINUTES:-30}
+      # Pagos de prueba (sandbox). Ponlo en false en el .env si compartes la tienda con gente de afuera
+      ORDER_SANDBOX_PAYMENTS: ${ORDER_SANDBOX_PAYMENTS:-true}
     depends_on:
       mysql:
         condition: service_healthy
@@ -131,7 +208,13 @@ services:
     build:
       context: ./backend/report-service
     container_name: report-service
+    restart: unless-stopped
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       SALES_SERVICE_URL: http://sales-service:8087
       INVENTORY_SERVICE_URL: http://inventory-service:8086
       PRODUCTION_SERVICE_URL: http://production-service:8085
@@ -148,10 +231,16 @@ services:
     build:
       context: ./backend/api-gateway
     container_name: api-gateway
+    restart: unless-stopped
     ports:
-      # Única puerta de entrada al backend.
-      - "8080:8080"
+      # Solo desde tu PC (Vite, Cypress, el cargador del catálogo). Desde internet se entra por "web".
+      - "127.0.0.1:8080:8080"
     environment:
+      # configuración común desde config-service (perfil "nube")
+      SPRING_PROFILES_ACTIVE: nube
+      CONFIG_SERVER_URL: http://config-service:8888
+      CONFIG_USER: ${CONFIG_USER:-origin}
+      CONFIG_PASSWORD: ${CONFIG_PASSWORD:?Falta CONFIG_PASSWORD en el .env}
       AUTH_SERVICE_URL: http://auth-service:8081
       CATALOG_SERVICE_URL: http://catalog-service:8082
       GARMENT_SERVICE_URL: http://garment-service:8083
@@ -161,6 +250,10 @@ services:
       SALES_SERVICE_URL: http://sales-service:8087
       REPORT_SERVICE_URL: http://report-service:8088
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      # Zero Trust (Cloudflare Access) para las cuentas del equipo. Vacío = apagado.
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+      CF_ACCESS_MISMO_CORREO: ${CF_ACCESS_MISMO_CORREO:-true}
     depends_on:
       - auth-service
       - catalog-service
@@ -170,6 +263,41 @@ services:
       - inventory-service
       - sales-service
       - report-service
+
+  # Tienda y panel compilados (nginx). Es lo único que ve el túnel de Cloudflare.
+  web:
+    build:
+      context: ./frontend
+    container_name: origin-crow-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:80"
+    depends_on:
+      - api-gateway
+
+  # Túnel rápido: sin cuenta ni dominio. Da una dirección https://...trycloudflare.com que cambia
+  # cada vez que arranca. Úsalo con scripts/tunel-rapido.ps1
+  tunel-rapido:
+    image: cloudflare/cloudflared:2025.11.1
+    container_name: origin-crow-tunel-rapido
+    profiles: ["tunel-rapido"]
+    # http2 (TCP) en vez de QUIC (UDP): en Docker Desktop el UDP pierde paquetes y fallan fotos y pedidos al azar
+    command: tunnel --no-autoupdate --protocol http2 --url http://web:80
+    depends_on:
+      - web
+
+  # Túnel con tu dominio: pega en el .env el TUNNEL_TOKEN que da Cloudflare (Networking > Tunnels)
+  # y arranca con: docker compose --profile tunel up -d
+  tunel:
+    image: cloudflare/cloudflared:2025.11.1
+    container_name: origin-crow-tunel
+    restart: unless-stopped
+    profiles: ["tunel"]
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - web
 
 volumes:
   origin_mysql_data:

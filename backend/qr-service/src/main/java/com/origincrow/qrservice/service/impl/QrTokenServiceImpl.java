@@ -50,6 +50,16 @@ public class QrTokenServiceImpl implements QrTokenService {
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
 
+    /**
+     * Ruta que se imprime en el QR después de la URL base; {token} se reemplaza por el código.
+     * Con la tienda React publicada se usa /verificar/{token} (la ficha bonita);
+     * por defecto apunta a la ficha JSON del API para no romper instalaciones anteriores.
+     */
+    private static final String RUTA_QR_POR_DEFECTO = "/api/public/qr/{token}/authenticity";
+
+    @Value("${app.qr-verify-path:}")
+    private String qrVerifyPath = "";
+
     @Override
     public QrTokenResponse generateQrToken(QrTokenRequest request) {
         if (request.getGarmentUnitId() == null) {
@@ -68,7 +78,7 @@ public class QrTokenServiceImpl implements QrTokenService {
         QrToken qrToken = new QrToken();
         qrToken.setGarmentUnitId(request.getGarmentUnitId());
         qrToken.setToken(token);
-        qrToken.setUrlPublica(publicBaseUrl + "/api/public/qr/" + token + "/authenticity");
+        qrToken.setUrlPublica(urlPublica(token));
         qrToken.setEstado(ESTADO_ACTIVO);
         qrToken.setFechaCreacion(now);
         qrToken.setFechaUltimoEscaneo(null);
@@ -81,7 +91,12 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrAuthenticityResponse getPublicAuthenticity(String token) {
-        QrToken updatedQrToken = registerPublicScan(token);
+        return getAuthenticity(token, null);
+    }
+
+    @Override
+    public QrAuthenticityResponse getAuthenticity(String token, Long customerId) {
+        QrToken updatedQrToken = registerPublicScan(token, customerId);
 
         GarmentUnitClientResponse garmentUnit =
                 garmentClient.getGarmentUnitById(updatedQrToken.getGarmentUnitId());
@@ -98,7 +113,7 @@ public class QrTokenServiceImpl implements QrTokenService {
 
                 updatedQrToken.getId(),
                 updatedQrToken.getToken(),
-                updatedQrToken.getUrlPublica(),
+                urlPublica(updatedQrToken.getToken()),
                 updatedQrToken.getEstado(),
                 updatedQrToken.getCantidadEscaneos(),
                 updatedQrToken.getFechaCreacion(),
@@ -138,7 +153,7 @@ public class QrTokenServiceImpl implements QrTokenService {
             QRCodeWriter qrCodeWriter = new QRCodeWriter();
 
             BitMatrix bitMatrix = qrCodeWriter.encode(
-                    qrToken.getUrlPublica(),
+                    urlPublica(qrToken.getToken()),
                     BarcodeFormat.QR_CODE,
                     300,
                     300
@@ -150,7 +165,7 @@ public class QrTokenServiceImpl implements QrTokenService {
             return outputStream.toByteArray();
 
         } catch (WriterException | IOException exception) {
-            throw new BusinessException("No se pudo generar la imagen del QR");
+            throw new BusinessException("No se pudo generar la imagen del QR", exception);
         }
     }
 
@@ -188,23 +203,23 @@ public class QrTokenServiceImpl implements QrTokenService {
 
     @Override
     public QrTokenResponse scanQrToken(String token) {
-        return mapToResponse(registerPublicScan(token));
+        return mapToResponse(registerPublicScan(token, null));
     }
 
     /**
      * Escaneo desde la ficha pública: valida el QR, suma el contador y deja el registro
      * en el historial, también cuando el código no existe o está inactivo.
      */
-    private QrToken registerPublicScan(String token) {
+    private QrToken registerPublicScan(String token, Long customerId) {
         QrToken qrToken = qrTokenRepository.findByToken(token).orElse(null);
 
         if (qrToken == null) {
-            scanRecorder.record(token, null, QrScanRecorder.NO_ENCONTRADO);
+            recordScan(token, null, QrScanRecorder.NO_ENCONTRADO, customerId);
             throw new ResourceNotFoundException("QR no encontrado");
         }
 
         if (!ESTADO_ACTIVO.equals(qrToken.getEstado())) {
-            scanRecorder.record(token, qrToken, QrScanRecorder.INACTIVO);
+            recordScan(token, qrToken, QrScanRecorder.INACTIVO, customerId);
             throw new BusinessException("El QR no está activo");
         }
 
@@ -213,9 +228,17 @@ public class QrTokenServiceImpl implements QrTokenService {
         qrToken.setFechaUltimoEscaneo(LocalDateTime.now(ZoneId.systemDefault()));
 
         QrToken updatedQrToken = qrTokenRepository.save(qrToken);
-        scanRecorder.record(token, updatedQrToken, QrScanRecorder.AUTENTICA);
+        recordScan(token, updatedQrToken, QrScanRecorder.AUTENTICA, customerId);
 
         return updatedQrToken;
+    }
+
+    private void recordScan(String token, QrToken qrToken, String resultado, Long customerId) {
+        if (customerId == null) {
+            scanRecorder.record(token, qrToken, resultado);
+        } else {
+            scanRecorder.record(token, qrToken, resultado, customerId);
+        }
     }
 
     @Override
@@ -262,6 +285,23 @@ public class QrTokenServiceImpl implements QrTokenService {
         );
     }
 
+    /**
+     * Dirección que abre el QR. Se arma con la URL pública de ahora (no con la guardada al crearlo),
+     * así los QR que aún no se imprimen siguen sirviendo si cambia el túnel o llega el dominio definitivo.
+     */
+    private String urlPublica(String token) {
+        String base = publicBaseUrl == null ? "" : publicBaseUrl.trim().replaceAll("/+$", "");
+        return base + rutaQr().replace("{token}", token);
+    }
+
+    /** Ruta configurada para el QR; si está vacía o no tiene {token}, la ficha JSON del API. */
+    private String rutaQr() {
+        if (qrVerifyPath == null || qrVerifyPath.isBlank() || !qrVerifyPath.contains("{token}")) {
+            return RUTA_QR_POR_DEFECTO;
+        }
+        return qrVerifyPath.trim();
+    }
+
     private String generateUniqueToken(Long garmentUnitId) {
         String token;
 
@@ -269,7 +309,7 @@ public class QrTokenServiceImpl implements QrTokenService {
             String randomCode = UUID.randomUUID()
                     .toString()
                     .substring(0, 4)
-                    .toUpperCase();
+                    .toUpperCase(java.util.Locale.ROOT);
 
             token = "OC-2026-" + String.format("%04d", garmentUnitId) + "-" + randomCode;
 
@@ -283,7 +323,7 @@ public class QrTokenServiceImpl implements QrTokenService {
                 qrToken.getId(),
                 qrToken.getGarmentUnitId(),
                 qrToken.getToken(),
-                qrToken.getUrlPublica(),
+                urlPublica(qrToken.getToken()),
                 qrToken.getEstado(),
                 qrToken.getFechaCreacion(),
                 qrToken.getFechaUltimoEscaneo(),

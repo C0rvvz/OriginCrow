@@ -14,4 +14,12 @@ public interface DesignService {
     DesignResponse getDesignById(Long id);
 
     List<DesignResponse> getDesignsByCollection(Long collectionId);
+
+    /** Guarda los cambios del estudio. Un diseño aprobado con productos no se puede editar. */
+    DesignResponse updateDesign(Long id, DesignRequest request);
+
+    DesignResponse changeState(Long id, String estado, String rolUsuario);
+
+    /** Borra un diseño que no tenga productos de la tienda. */
+    void deleteDesign(Long id);
 }

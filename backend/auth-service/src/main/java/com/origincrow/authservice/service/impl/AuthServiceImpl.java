@@ -32,20 +32,22 @@ public class AuthServiceImpl implements AuthService {
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Override
-    public AuthResponse register(RegisterRequest request) {
+    public AppUser register(RegisterRequest request) {
 
-        if (appUserRepository.existsByCorreo(request.getCorreo())) {
+        String correo = request.getCorreo().trim().toLowerCase(java.util.Locale.ROOT);
+        if (appUserRepository.existsByCorreo(correo)) {
             throw new EmailAlreadyExistsException("El correo ya está registrado");
         }
 
         AppUser user = new AppUser();
         user.setNombre(request.getNombre());
-        user.setCorreo(request.getCorreo());
+        user.setCorreo(correo);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setFechaNacimiento(request.getFechaNacimiento());
         user.setUbicacion(request.getUbicacion());
         user.setFechaRegistro(LocalDateTime.now());
         user.setEstado("ACTIVO");
+        user.setCorreoVerificado(false);
 
         AppUser savedUser = appUserRepository.save(user);
 
@@ -66,15 +68,7 @@ public class AuthServiceImpl implements AuthService {
 
         userRoleRepository.save(userRole);
 
-        String token = jwtService.generateToken(savedUser, clienteRole.getNombre());
-
-        return new AuthResponse(
-                token,
-                savedUser.getId(),
-                savedUser.getNombre(),
-                savedUser.getCorreo(),
-                clienteRole.getNombre()
-        );
+        return savedUser;
     }
 
     @Override
@@ -89,6 +83,11 @@ public class AuthServiceImpl implements AuthService {
 
         if ("INACTIVO".equalsIgnoreCase(user.getEstado())) {
             throw new InvalidCredentialsException("El usuario está inactivo. Contacte al administrador");
+        }
+
+        // solo se avisa después de comprobar la contraseña, para no revelar qué correos existen
+        if (Boolean.FALSE.equals(user.getCorreoVerificado())) {
+            throw new com.origincrow.authservice.exception.CorreoNoVerificadoException(user.getCorreo());
         }
 
         String rol = userRoleRepository.findByUser_Id(user.getId())
@@ -112,6 +111,17 @@ public class AuthServiceImpl implements AuthService {
     public boolean isUserActive(String correo) {
         return appUserRepository.findByCorreo(correo)
                 .map(user -> !"INACTIVO".equalsIgnoreCase(user.getEstado()))
+                .orElse(false);
+    }
+
+    @Override
+    public boolean sesionVigente(String correo, java.util.Date emitido) {
+        return emitido != null && appUserRepository.findByCorreo(correo)
+                .map(user -> {
+                    LocalDateTime desde = user.getSesionesDesde() != null ? user.getSesionesDesde() : user.getPasswordCambiada();
+                    return desde == null || !emitido.toInstant().isBefore(
+                            desde.atZone(java.time.ZoneId.systemDefault()).toInstant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+                })
                 .orElse(false);
     }
 }

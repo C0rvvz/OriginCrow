@@ -1,5 +1,5 @@
 describe("HU14 - Consultar autenticidad pública por QR", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
 
   it("debe consultar la autenticidad y trazabilidad pública de una prenda por QR", () => {
     const timestamp = Date.now();

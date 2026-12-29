@@ -43,7 +43,7 @@ public class GarmentStatusClient {
         } catch (RestClientResponseException exception) {
             throw translate(exception);
         } catch (RestClientException exception) {
-            throw new BusinessException(SERVICIO_NO_DISPONIBLE);
+            throw new BusinessException(SERVICIO_NO_DISPONIBLE, exception);
         }
     }
 
@@ -58,7 +58,7 @@ public class GarmentStatusClient {
         } catch (RestClientResponseException exception) {
             throw translate(exception);
         } catch (RestClientException exception) {
-            throw new BusinessException(SERVICIO_NO_DISPONIBLE);
+            throw new BusinessException(SERVICIO_NO_DISPONIBLE, exception);
         }
     }
 

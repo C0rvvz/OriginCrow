@@ -89,7 +89,7 @@ public class GarmentClient {
         } catch (RestClientResponseException exception) {
             throw translate(exception);
         } catch (RestClientException exception) {
-            throw new ServiceUnavailableException(SERVICIO_NO_DISPONIBLE);
+            throw new ServiceUnavailableException(SERVICIO_NO_DISPONIBLE, exception);
         }
     }
 

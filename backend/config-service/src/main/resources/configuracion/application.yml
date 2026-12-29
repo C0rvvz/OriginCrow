@@ -1,0 +1,25 @@
+# Configuración común a todos los microservicios de Origin Crow.
+# Las variables de entorno (el .env, docker-compose o Kubernetes) siguen mandando sobre esto.
+# Aquí NO van secretos.
+server:
+  error:
+    include-stacktrace: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+spring:
+  jackson:
+    time-zone: America/Bogota
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN

@@ -2,6 +2,7 @@ package com.origincrow.catalogservice.service.impl;
 
 import com.origincrow.catalogservice.dto.ProductRequest;
 import com.origincrow.catalogservice.dto.ProductResponse;
+import com.origincrow.catalogservice.dto.ProductStoreUpdateRequest;
 import com.origincrow.catalogservice.entity.Collection;
 import com.origincrow.catalogservice.entity.Design;
 import com.origincrow.catalogservice.entity.Product;
@@ -14,6 +15,7 @@ import com.origincrow.catalogservice.service.interfaces.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -57,6 +59,21 @@ public class ProductServiceImpl implements ProductService {
         product.setCollection(collection);
         product.setDesign(design);
         product.setLimiteUnidades(request.getLimiteUnidades());
+
+        if (request.getSlug() != null && !request.getSlug().isBlank()) {
+            if (productRepository.existsBySlug(request.getSlug())) {
+                throw new BusinessException("Ya existe un producto con el slug " + request.getSlug());
+            }
+            product.setSlug(request.getSlug());
+        }
+
+        validarPrecioAnterior(request.getPrecio(), request.getPrecioAnterior());
+        product.setPrecioAnterior(request.getPrecioAnterior());
+        product.setSello(vacioANull(request.getSello()));
+        product.setSelloTipo(vacioANull(request.getSelloTipo()));
+        product.setMedia(vacioANull(request.getMedia()));
+        product.setDestacado(Boolean.TRUE.equals(request.getDestacado()));
+        product.setOrden(request.getOrden());
 
         Product savedProduct = productRepository.save(product);
 
@@ -108,9 +125,69 @@ public class ProductServiceImpl implements ProductService {
                 .toList();
     }
 
+    @Override
+    public ProductResponse getProductBySlug(String slug) {
+
+        Product product = productRepository.findBySlug(slug)
+                .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado"));
+
+        return mapToResponse(product);
+    }
+
+    @Override
+    public ProductResponse updateStoreData(Long id, ProductStoreUpdateRequest request) {
+
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado"));
+
+        if (request.precio() != null) {
+            product.setPrecio(request.precio());
+        }
+
+        if (Boolean.TRUE.equals(request.quitarDescuento())) {
+            product.setPrecioAnterior(null);
+        } else if (request.precioAnterior() != null) {
+            product.setPrecioAnterior(request.precioAnterior());
+        }
+
+        validarPrecioAnterior(product.getPrecio(), product.getPrecioAnterior());
+
+        if (request.sello() != null) {
+            product.setSello(vacioANull(request.sello()));
+        }
+        if (request.selloTipo() != null) {
+            product.setSelloTipo(vacioANull(request.selloTipo()));
+        }
+        if (request.media() != null) {
+            product.setMedia(vacioANull(request.media()));
+        }
+        if (request.destacado() != null) {
+            product.setDestacado(request.destacado());
+        }
+        if (request.orden() != null) {
+            product.setOrden(request.orden());
+        }
+        if (request.estado() != null) {
+            product.setEstado(request.estado());
+        }
+
+        return mapToResponse(productRepository.save(product));
+    }
+
+    /** Un precio anterior solo tiene sentido si es mayor que el precio actual (descuento real). */
+    private static void validarPrecioAnterior(BigDecimal precio, BigDecimal precioAnterior) {
+        if (precioAnterior != null && precio != null && precioAnterior.compareTo(precio) <= 0) {
+            throw new BusinessException("El precio anterior debe ser mayor que el precio actual");
+        }
+    }
+
+    private static String vacioANull(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+
     private ProductResponse mapToResponse(Product product) {
 
-        return new ProductResponse(
+        ProductResponse response = new ProductResponse(
                 product.getId(),
                 product.getNombre(),
                 product.getDescripcion(),
@@ -124,5 +201,15 @@ public class ProductServiceImpl implements ProductService {
                 product.getDesign().getNombre(),
                 product.getLimiteUnidades()
         );
+
+        response.setSlug(product.getSlug());
+        response.setPrecioAnterior(product.getPrecioAnterior());
+        response.setSello(product.getSello());
+        response.setSelloTipo(product.getSelloTipo());
+        response.setMedia(product.getMedia());
+        response.setDestacado(Boolean.TRUE.equals(product.getDestacado()));
+        response.setOrden(product.getOrden());
+
+        return response;
     }
 }

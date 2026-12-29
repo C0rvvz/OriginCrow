@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: origin-crow
+resources:
+- 00-namespace.yaml
+- 10-mysql.yaml
+- 20-api-gateway.yaml
+- 20-auth-service.yaml
+- 20-catalog-service.yaml
+- 20-config-service.yaml
+- 20-garment-service.yaml
+- 20-inventory-service.yaml
+- 20-production-service.yaml
+- 20-qr-service.yaml
+- 20-report-service.yaml
+- 20-sales-service.yaml
+- 30-web.yaml
+- 40-cloudflared.yaml
+- 50-red-zero-trust.yaml

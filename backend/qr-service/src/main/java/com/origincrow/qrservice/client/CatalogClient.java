@@ -27,7 +27,7 @@ public class CatalogClient {
         } catch (ResourceNotFoundException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new ResourceNotFoundException("No se pudo consultar el producto indicado");
+            throw new ResourceNotFoundException("No se pudo consultar el producto indicado", exception);
         }
     }
 
@@ -47,7 +47,7 @@ public class CatalogClient {
         } catch (ResourceNotFoundException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new ResourceNotFoundException("No se pudo consultar el diseño indicado");
+            throw new ResourceNotFoundException("No se pudo consultar el diseño indicado", exception);
         }
     }
 }

@@ -143,4 +143,18 @@
 		</plugins>
 	</build>
 
+    <!-- Perfil "nube": cliente de config-service (Spring Cloud Config). Las imágenes de Docker se compilan con -Pnube. -->
+    <profiles>
+        <profile>
+            <id>nube</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.springframework.cloud</groupId>
+                    <artifactId>spring-cloud-starter-config</artifactId>
+                    <!-- Spring Cloud 2025.0 (compatible con Spring Boot 3.5) -->
+                    <version>4.3.0</version>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 </project>

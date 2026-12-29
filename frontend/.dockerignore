@@ -1,0 +1,8 @@
+node_modules
+dist
+cypress
+cypress.env.json
+.env
+.env.*
+!.env.example
+*.log

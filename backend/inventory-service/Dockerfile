@@ -13,19 +13,25 @@ RUN chmod +x mvnw
 
 # /root/.m2 es una caché compartida entre los 9 servicios: Maven y las librerías
 # se descargan una sola vez en el PC, no una vez por servicio.
-RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw -Pnube dependency:go-offline
 
 COPY src ./src
 
-RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw clean package -Dmaven.test.skip=true
+RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw -Pnube clean package -Dmaven.test.skip=true
 
 
 FROM eclipse-temurin:17-jre-alpine
 
 WORKDIR /app
 
+# Sin privilegios de administrador dentro del contenedor (si alguien lo vulnera, no es root)
+RUN addgroup -S -g 10001 origin && adduser -S -u 10001 -G origin origin \
+    && mkdir -p /data/archivos && chown -R origin:origin /app /data
+
 COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+USER 10001
+
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

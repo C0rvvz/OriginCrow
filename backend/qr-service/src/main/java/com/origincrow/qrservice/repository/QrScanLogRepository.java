@@ -12,4 +12,6 @@ public interface QrScanLogRepository extends JpaRepository<QrScanLog, Long> {
     List<QrScanLog> findTop200ByResultadoOrderByFechaDescIdDesc(String resultado);
 
     List<QrScanLog> findByQrTokenIdOrderByFechaDescIdDesc(Long qrTokenId);
+
+    List<QrScanLog> findTop100ByCustomerIdOrderByFechaDescIdDesc(Long customerId);
 }

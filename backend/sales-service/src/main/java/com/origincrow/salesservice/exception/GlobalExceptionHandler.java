@@ -25,6 +25,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
     }
 
+    @ExceptionHandler(com.origincrow.salesservice.seguridad.CaptchaException.class)
+    public ResponseEntity<java.util.Map<String, Object>> handleCaptcha(com.origincrow.salesservice.seguridad.CaptchaException ex) {
+        java.util.Map<String, Object> cuerpo = new java.util.LinkedHashMap<>();
+        cuerpo.put("mensaje", ex.getMessage());
+        cuerpo.put("estado", HttpStatus.BAD_REQUEST.value());
+        cuerpo.put("codigo", "CAPTCHA");
+        cuerpo.put("fecha", java.time.LocalDateTime.now());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(cuerpo);
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException ex) {
 

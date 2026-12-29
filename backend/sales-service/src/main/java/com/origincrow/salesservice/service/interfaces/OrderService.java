@@ -29,4 +29,11 @@ public interface OrderService {
 
     /** Reintenta confirmar o liberar prendas que quedaron pendientes porque garment-service no respondió. */
     int retryPendingReservations();
+
+    /**
+     * El cliente eliminó su cuenta (derecho de supresión, Ley 1581 de 2012): cancela sus pedidos sin pagar
+     * y borra sus datos de contacto de todos sus pedidos. Se conservan montos, prendas y fechas porque
+     * son soporte contable. Falla si tiene pedidos pagados o enviados que aún no ha recibido.
+     */
+    int anonymizeCustomer(Long customerId);
 }

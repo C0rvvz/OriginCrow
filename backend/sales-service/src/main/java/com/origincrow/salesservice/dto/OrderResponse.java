@@ -23,6 +23,13 @@ public record OrderResponse(
         LocalDateTime fechaPago,
         LocalDateTime fechaEnvio,
         LocalDateTime fechaEntrega,
-        List<OrderItemResponse> items
+        List<OrderItemResponse> items,
+        BigDecimal subtotal,
+        BigDecimal descuento,
+        BigDecimal envio,
+        String cupon,
+        /** Segundos que quedan para pagar (solo en PENDIENTE_PAGO). Lo calcula el servidor
+         *  para que la cuenta regresiva no dependa de la zona horaria del navegador. */
+        Long segundosParaPagar
 ) {
 }

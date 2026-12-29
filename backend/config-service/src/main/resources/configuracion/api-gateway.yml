@@ -1,0 +1,4 @@
+# Solo para el API Gateway.
+info:
+  servicio: api-gateway
+  descripcion: Entrada única hacia los microservicios (JWT, roles y Zero Trust para el equipo)

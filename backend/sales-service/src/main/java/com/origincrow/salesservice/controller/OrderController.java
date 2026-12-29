@@ -35,14 +35,22 @@ public class OrderController {
     private static final String USER_ID = "X-User-Id";
     private static final String USER_ROLE = "X-User-Role";
 
+    private static final String CAPTCHA = "X-Captcha";
+    private static final String IP = "X-Real-IP";
+
     private final OrderService orderService;
+    private final com.origincrow.salesservice.seguridad.CaptchaService captcha;
 
     @PostMapping
     public ResponseEntity<OrderResponse> createOrder(
             @Valid @RequestBody CreateOrderRequest request,
             @RequestHeader(value = USER_ID, required = false) Long userId,
-            @RequestHeader(value = USER_ROLE, required = false) String rol
+            @RequestHeader(value = USER_ROLE, required = false) String rol,
+            @RequestHeader(value = CAPTCHA, required = false) String tokenCaptcha,
+            @RequestHeader(value = IP, required = false) String ip
     ) {
+        // "no soy un robot" antes de apartar prendas: evita que un programa aparte todo el catálogo
+        captcha.validar(tokenCaptcha, ip);
         OrderResponse response = orderService.createOrder(request, new Requester(userId, rol));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -77,8 +85,11 @@ public class OrderController {
             @PathVariable Long id,
             @Valid @RequestBody PayOrderRequest request,
             @RequestHeader(value = USER_ID, required = false) Long userId,
-            @RequestHeader(value = USER_ROLE, required = false) String rol
+            @RequestHeader(value = USER_ROLE, required = false) String rol,
+            @RequestHeader(value = CAPTCHA, required = false) String tokenCaptcha,
+            @RequestHeader(value = IP, required = false) String ip
     ) {
+        captcha.validar(tokenCaptcha, ip);
         return ResponseEntity.ok(orderService.payOrder(id, request, new Requester(userId, rol)));
     }
 

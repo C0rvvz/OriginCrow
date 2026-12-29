@@ -25,11 +25,17 @@ public class QrScanRecorder {
     private final QrScanLogRepository scanLogRepository;
 
     public void record(String tokenConsultado, QrToken qrToken, String resultado) {
+        record(tokenConsultado, qrToken, resultado, null);
+    }
+
+    /** Igual que record, guardando además el cliente que escaneó con su sesión iniciada. */
+    public void record(String tokenConsultado, QrToken qrToken, String resultado, Long customerId) {
         try {
             QrScanLog scan = new QrScanLog();
             scan.setTokenConsultado(truncate(tokenConsultado));
             scan.setResultado(resultado);
             scan.setFecha(LocalDateTime.now(ZoneId.systemDefault()));
+            scan.setCustomerId(customerId);
 
             if (qrToken != null) {
                 scan.setQrTokenId(qrToken.getId());

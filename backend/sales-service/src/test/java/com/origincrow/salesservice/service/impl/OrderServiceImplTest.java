@@ -106,11 +106,48 @@ class OrderServiceImplTest {
         assertThat(order.customerId()).isEqualTo(10L);
         assertThat(order.total()).isEqualByComparingTo("300000");
         assertThat(order.fechaExpiracion()).isEqualTo(order.fechaCreacion().plusMinutes(30));
+        assertThat(order.segundosParaPagar()).isEqualTo(1800L);
         assertThat(order.items()).extracting("nombreProducto").containsExactly("Camiseta Cuervo", "Hoodie Origen");
         assertThat(order.items()).extracting("estadoReserva").containsOnly("RESERVADA");
         assertThat(order.items().get(0).talla()).isEqualTo("M");
         verify(garmentClient).reserve(101L);
         verify(garmentClient).reserve(102L);
+    }
+
+    @Test
+    @DisplayName("Crear: por debajo de $250.000 cobra el envío; desde ahí es gratis")
+    void chargesShippingBelowFreeShippingMinimum() {
+        OrderResponse order = orderService.createOrder(request(101L), CLIENTE);
+
+        assertThat(order.subtotal()).isEqualByComparingTo("120000");
+        assertThat(order.envio()).isEqualByComparingTo("12000");
+        assertThat(order.descuento()).isEqualByComparingTo("0");
+        assertThat(order.total()).isEqualByComparingTo("132000");
+    }
+
+    @Test
+    @DisplayName("Crear: el cupón CROW10 descuenta el 10% del subtotal")
+    void appliesCoupon() {
+        CreateOrderRequest conCupon = new CreateOrderRequest(List.of(101L, 102L), "Juan Pérez", "3001234567",
+                "Calle 10 # 20-30", "Medellín", null, " crow10 ");
+
+        OrderResponse order = orderService.createOrder(conCupon, CLIENTE);
+
+        assertThat(order.cupon()).isEqualTo("CROW10");
+        assertThat(order.descuento()).isEqualByComparingTo("30000");
+        assertThat(order.envio()).isEqualByComparingTo("0");
+        assertThat(order.total()).isEqualByComparingTo("270000");
+    }
+
+    @Test
+    @DisplayName("Crear: un cupón que no existe se rechaza antes de reservar prendas")
+    void rejectsUnknownCouponBeforeReserving() {
+        CreateOrderRequest conCupon = new CreateOrderRequest(List.of(101L), "Juan Pérez", "3001234567",
+                "Calle 10 # 20-30", "Medellín", null, "GRATIS100");
+
+        assertThatThrownBy(() -> orderService.createOrder(conCupon, CLIENTE))
+                .hasMessageContaining("GRATIS100");
+        verify(garmentClient, never()).reserve(anyLong());
     }
 
     @Test
@@ -347,6 +384,40 @@ class OrderServiceImplTest {
     }
 
     // ------------------------------------------------------------------ utilidades
+
+    // ------------------------------------------------------------------ eliminar cuenta
+
+    @Test
+    @DisplayName("Eliminar cuenta: cancela lo pendiente, libera prendas y borra los datos de contacto")
+    void anonymizeCancelsPendingAndErasesContact() {
+        Long pendiente = orderService.createOrder(request(101L), CLIENTE).id();
+        Long ajeno = orderService.createOrder(request(102L), OTRO_CLIENTE).id();
+
+        int n = orderService.anonymizeCustomer(10L);
+
+        assertThat(n).isEqualTo(1);
+        var p = orderRepository.findById(pendiente).orElseThrow();
+        assertThat(p.getEstado()).isEqualTo("CANCELADO");
+        assertThat(p.getNombreDestinatario()).isEqualTo("Cliente eliminado");
+        assertThat(p.getTelefono()).isEqualTo("-");
+        assertThat(p.getDireccionEnvio()).doesNotContain("Calle");
+        assertThat(p.getNotas()).isNull();
+        assertThat(p.getTotal()).isPositive();
+        verify(garmentClient).releaseReservation(101L);
+        assertThat(orderRepository.findById(ajeno).orElseThrow().getNombreDestinatario()).isNotEqualTo("Cliente eliminado");
+    }
+
+    @Test
+    @DisplayName("Eliminar cuenta: no se puede con un pedido pagado que no ha llegado")
+    void anonymizeRefusesWithPaidOrder() {
+        Long id = orderService.createOrder(request(101L), CLIENTE).id();
+        orderService.payOrder(id, new PayOrderRequest("tarjeta", "aprobado"), CLIENTE);
+
+        assertThatThrownBy(() -> orderService.anonymizeCustomer(10L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("aún no recibes");
+        assertThat(orderRepository.findById(id).orElseThrow().getNombreDestinatario()).isNotEqualTo("Cliente eliminado");
+    }
 
     private static CreateOrderRequest request(Long... garmentIds) {
         return new CreateOrderRequest(List.of(garmentIds), "Juan Pérez", "3001234567",

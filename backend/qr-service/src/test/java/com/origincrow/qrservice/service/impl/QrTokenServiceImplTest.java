@@ -88,6 +88,49 @@ class QrTokenServiceImplTest {
     }
 
     @Test
+    @DisplayName("Con la tienda React, el QR apunta a /verificar/{token}")
+    void generateQrTokenShouldUseConfiguredVerifyPath() {
+        ReflectionTestUtils.setField(qrTokenService, "publicBaseUrl", "https://origincrow.co");
+        ReflectionTestUtils.setField(qrTokenService, "qrVerifyPath", "/verificar/{token}");
+
+        when(qrTokenRepository.findByGarmentUnitId(1L)).thenReturn(Optional.empty());
+        when(qrTokenRepository.existsByToken(anyString())).thenReturn(false);
+        when(qrTokenRepository.save(any(QrToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        QrTokenResponse response = qrTokenService.generateQrToken(buildRequest());
+
+        assertThat(response.getUrlPublica()).isEqualTo("https://origincrow.co/verificar/" + response.getToken());
+    }
+
+    @Test
+    @DisplayName("Un QR creado antes sigue la URL pública actual (túnel nuevo o dominio definitivo)")
+    void existingQrShouldFollowCurrentPublicUrl() {
+        ReflectionTestUtils.setField(qrTokenService, "publicBaseUrl", "https://tienda.trycloudflare.com/");
+        ReflectionTestUtils.setField(qrTokenService, "qrVerifyPath", "/verificar/{token}");
+        when(qrTokenRepository.findByToken("OC-2026-0001-B04D")).thenReturn(Optional.of(buildQrToken()));
+
+        QrTokenResponse response = qrTokenService.getQrTokenByToken("OC-2026-0001-B04D");
+
+        assertThat(response.getUrlPublica()).isEqualTo("https://tienda.trycloudflare.com/verificar/OC-2026-0001-B04D");
+    }
+
+    @Test
+    @DisplayName("Una ruta de QR vacía o sin {token} vuelve a la ficha del API")
+    void generateQrTokenShouldFallBackWhenPathIsInvalid() {
+        ReflectionTestUtils.setField(qrTokenService, "publicBaseUrl", "http://localhost:8080");
+        ReflectionTestUtils.setField(qrTokenService, "qrVerifyPath", "/verificar");
+
+        when(qrTokenRepository.findByGarmentUnitId(1L)).thenReturn(Optional.empty());
+        when(qrTokenRepository.existsByToken(anyString())).thenReturn(false);
+        when(qrTokenRepository.save(any(QrToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        QrTokenResponse response = qrTokenService.generateQrToken(buildRequest());
+
+        assertThat(response.getUrlPublica())
+                .isEqualTo("http://localhost:8080/api/public/qr/" + response.getToken() + "/authenticity");
+    }
+
+    @Test
     @DisplayName("Debe consultar autenticidad pública completa de una prenda por QR")
     void getPublicAuthenticityShouldReturnCompleteTraceability() {
         QrToken qrToken = buildQrToken();
@@ -377,7 +420,9 @@ class QrTokenServiceImplTest {
             "Colección HU14",
             1L,
             "Diseño HU14",
-            5
+            5,
+            "camiseta-hu14",
+            null
     );
     }
 

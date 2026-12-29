@@ -1,21 +1,11 @@
 describe("Origin Crow - Smoke test de reportes", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
 
   let adminToken;
 
   beforeEach(() => {
-    cy.request({
-      method: "POST",
-      url: `${apiUrl}/api/auth/login`,
-      body: {
-        correo: Cypress.env("adminEmail"),
-        password: Cypress.env("adminPassword")
-      }
-    }).then((response) => {
-      expect(response.status).to.eq(200);
-      expect(response.body.token).to.exist;
-
-      adminToken = response.body.token;
+    cy.loginAsAdmin().then((token) => {
+      adminToken = token;
     });
   });
 

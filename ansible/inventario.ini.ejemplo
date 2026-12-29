@@ -1,0 +1,4 @@
+# Copia este archivo como inventario.ini y pon la IP o el nombre de tu servidor (Ubuntu 22.04/24.04).
+# El servidor NO necesita puertos abiertos hacia internet: la tienda sale por el túnel de Cloudflare.
+[origincrow]
+servidor-tienda ansible_host=192.0.2.10 ansible_user=ubuntu

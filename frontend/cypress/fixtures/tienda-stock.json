@@ -1,0 +1,1194 @@
+[
+ {
+  "productId": 1,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1001,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1002,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1003,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1004,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1005,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1006,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1007,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1008,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 2,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1009,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1010,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1011,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1012,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1013,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1014,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1015,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1016,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 4,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1017,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1018,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1019,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1020,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1021,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1022,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1023,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1024,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 5,
+  "disponibles": 6,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1025,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1026,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1027,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1028,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1029,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1030,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 3,
+  "disponibles": 7,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1031,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1032,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1033,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1034,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1035,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1036,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1037,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 7,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1038,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1039,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1040,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1041,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1042,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1043,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1044,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1045,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 6,
+  "disponibles": 7,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1046,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1047,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1048,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1049,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1050,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1051,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1052,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 9,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1053,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1054,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1055,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1056,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1057,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1058,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1059,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1060,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 8,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1061,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1062,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1063,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1064,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1065,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1066,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1067,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1068,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 26,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1069,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1070,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 10,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1071,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1072,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1073,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1074,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1075,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1076,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1077,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1078,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 13,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1079,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1080,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1081,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1082,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1083,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1084,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1085,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1086,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 11,
+  "disponibles": 6,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1087,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1088,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1089,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1090,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1091,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1092,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 12,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1093,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1094,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1095,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1096,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1097,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1098,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "XL",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1099,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1100,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 14,
+  "disponibles": 8,
+  "tallas": [
+   {
+    "talla": "XS",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1101,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1102,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "S",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1103,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1104,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1105,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1106,
+      "numeroEdicion": 2
+     }
+    ]
+   },
+   {
+    "talla": "L",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1107,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1108,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 17,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "ÚNICA",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1109,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1110,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 15,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "ÚNICA",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1111,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1112,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 16,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "ÚNICA",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1113,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1114,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 18,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "ÚNICA",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1115,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1116,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 27,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1117,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1118,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 19,
+  "disponibles": 3,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1119,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1120,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1121,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 20,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1122,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1123,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 21,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1124,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1125,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 22,
+  "disponibles": 1,
+  "tallas": [
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1126,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 23,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1127,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1128,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 24,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1129,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1130,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 25,
+  "disponibles": 3,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1131,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 2,
+    "unidades": [
+     {
+      "id": 1132,
+      "numeroEdicion": 1
+     },
+     {
+      "id": 1133,
+      "numeroEdicion": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 28,
+  "disponibles": 2,
+  "tallas": [
+   {
+    "talla": "L/XL",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1134,
+      "numeroEdicion": 1
+     }
+    ]
+   },
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1135,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": 29,
+  "disponibles": 1,
+  "tallas": [
+   {
+    "talla": "S/M",
+    "disponibles": 1,
+    "unidades": [
+     {
+      "id": 1136,
+      "numeroEdicion": 1
+     }
+    ]
+   }
+  ]
+ }
+]

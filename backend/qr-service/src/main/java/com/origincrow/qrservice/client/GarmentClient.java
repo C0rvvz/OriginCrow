@@ -27,7 +27,7 @@ public class GarmentClient {
         } catch (ResourceNotFoundException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new ResourceNotFoundException("No se pudo consultar la prenda indicada");
+            throw new ResourceNotFoundException("No se pudo consultar la prenda indicada", exception);
         }
     }
 }

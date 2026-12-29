@@ -1,5 +1,5 @@
 describe("Origin Crow - Flujo principal end-to-end", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
   const timestamp = Date.now();
 
   let collectionId;
@@ -286,19 +286,9 @@ describe("Origin Crow - Flujo principal end-to-end", () => {
     });
 
     cy.then(() => {
-      cy.request({
-        method: "POST",
-        url: `${apiUrl}/api/auth/login`,
-        body: {
-          correo: Cypress.env("adminEmail"),
-          password: Cypress.env("adminPassword")
-        }
-      }).then((response) => {
-        expect(response.status).to.eq(200);
-        expect(response.body.token).to.exist;
-
-        adminToken = response.body.token;
-      });
+      cy.loginAsAdmin().then((token) => {
+      adminToken = token;
+    });
     });
 
     cy.then(() => {

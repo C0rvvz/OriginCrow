@@ -1,0 +1,402 @@
+<!-- ============ Pantalla de carga al entrar: el cuervo se dibuja y la barra se llena (una vez por visita) ============ -->
+
+<div id="intro" aria-hidden="true">
+  <div class="marca">
+    <div class="ave">
+      <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 969 1061"><path style="--l:590" d="M434,832 L470,888 L387,1005 L383,1009 L330,1009 L320,1002 L307,998 L272,999 L271,997 L360,895 L390,875 L395,868 L399,857 L402,826 L404,825Z"/><path style="--l:1024" d="M422,643 L462,642 L478,638 L497,629 L563,670 L629,703 L702,730 L729,737 L754,741 L777,760 L874,850 L871,851 L766,811 L598,739 L490,685 L442,657Z"/><path style="--l:547" d="M554,623 L573,620 L585,616 L600,608 L614,596 L637,601 L659,603 L691,600 L746,658 L789,708 L774,709 L740,704 L687,689 L635,668 L582,641Z"/><path style="--l:425" d="M602,170 L545,181 L451,191 L426,191 L416,188 L396,172 L398,170 L436,164 L507,159 L569,162 L587,165Z"/><path style="--l:531" d="M413,145 L432,122 L453,90 L500,91 L553,99 L596,114 L614,124 L629,135 L642,148 L651,161 L649,162 L627,154 L599,147 L547,140 L493,139Z"/><path style="--l:205" d="M311,87 L298,98 L294,106 L293,123 L295,130 L301,139 L311,146 L317,148 L336,147 L346,141 L355,128 L357,113 L354,103 L348,94 L335,86 L317,85Z"/><path style="--l:6009" d="M194,79 L216,64 L240,52 L265,44 L300,39 L334,40 L360,45 L390,57 L403,65 L416,76 L419,81 L407,100 L350,168 L378,199 L357,214 L342,230 L330,252 L323,281 L345,260 L364,247 L365,251 L361,264 L361,287 L367,306 L372,313 L378,287 L385,274 L397,261 L401,293 L410,314 L417,324 L433,339 L472,361 L498,379 L542,416 L575,450 L606,487 L638,531 L660,565 L659,567 L649,567 L626,563 L586,548 L542,524 L487,486 L503,518 L526,549 L548,571 L565,584 L565,586 L556,588 L527,587 L506,582 L483,573 L437,545 L415,528 L383,499 L390,521 L407,553 L429,582 L455,607 L433,608 L407,602 L375,588 L351,573 L335,560 L316,541 L295,511 L285,489 L280,470 L280,431 L286,412 L293,400 L308,384 L319,376 L341,366 L354,363 L373,361 L394,362 L381,351 L361,343 L350,341 L329,341 L301,348 L289,354 L274,365 L256,387 L248,403 L242,423 L240,436 L240,463 L246,493 L252,511 L264,536 L287,571 L306,594 L357,642 L409,680 L448,704 L492,728 L564,763 L722,830 L743,841 L908,1018 L912,1023 L902,1025 L886,1023 L876,1020 L858,1010 L723,873 L717,869 L798,996 L790,996 L770,987 L753,970 L648,836 L634,821 L564,809 L549,795 L538,788 L534,817 L524,845 L512,859 L504,863 L499,863 L486,847 L467,814 L444,780 L424,758 L410,747 L386,734 L372,729 L394,761 L408,784 L407,785 L370,776 L329,760 L280,734 L237,704 L199,669 L175,641 L148,601 L124,550 L114,519 L108,489 L105,461 L105,434 L107,434 L114,457 L127,482 L142,502 L164,523 L169,478 L179,438 L192,403 L216,356 L196,369 L172,394 L159,414 L146,445 L136,414 L133,390 L134,358 L139,332 L123,342 L107,355 L86,377 L72,396 L71,391 L79,353 L94,311 L111,276 L137,234 L80,261 L78,260 L94,231 L123,170 L140,141 L165,107Z"/><path style="--l:4806" d="M167,50 L137,79 L112,112 L92,146 L38,256 L18,288 L1,310 L8,312 L21,312 L44,309 L53,306 L56,307 L41,348 L31,399 L29,440 L34,486 L37,498 L65,462 L66,463 L71,505 L82,549 L101,596 L122,634 L144,665 L187,712 L232,749 L270,774 L324,877 L215,1000 L157,997 L138,1001 L125,1008 L114,1018 L104,1035 L102,1043 L513,1043 L507,1028 L501,1020 L486,1010 L474,1007 L441,1010 L432,1009 L508,902 L534,887 L552,865 L559,849 L564,847 L614,856 L725,995 L739,1009 L753,1019 L770,1027 L788,1032 L818,1033 L826,1031 L840,1042 L855,1050 L889,1059 L928,1058 L942,1055 L961,1047 L968,1038 L968,1033 L965,1028 L825,873 L827,872 L894,896 L946,912 L958,911 L965,906 L968,897 L965,888 L929,851 L815,743 L828,740 L839,733 L843,724 L840,712 L804,667 L687,535 L645,474 L613,434 L597,416 L553,373 L513,342 L457,308 L446,297 L440,285 L438,271 L440,260 L445,248 L463,229 L484,219 L585,206 L654,190 L664,192 L699,205 L698,192 L690,165 L683,150 L669,129 L648,107 L639,100 L611,83 L571,68 L539,61 L507,57 L455,55 L447,51 L420,30 L398,18 L370,8 L347,3 L331,1 L292,1 L246,9 L218,19 L198,29Z"/></svg>
+    </div>
+    <img class="palabra" src="/img/letras-nuevo.webp" alt="">
+    <div class="pista"><div class="lleno" id="introLleno"></div></div>
+    <div class="pie"><span id="introFrase">Planchando las camisetas…</span><span class="pct" id="introPct">0%</span></div>
+  </div>
+</div>
+<div id="cargaPrenda" aria-hidden="true"><div class="caja"><div class="ave"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 969 1061"><path style="--l:590" d="M434,832 L470,888 L387,1005 L383,1009 L330,1009 L320,1002 L307,998 L272,999 L271,997 L360,895 L390,875 L395,868 L399,857 L402,826 L404,825Z"/><path style="--l:1024" d="M422,643 L462,642 L478,638 L497,629 L563,670 L629,703 L702,730 L729,737 L754,741 L777,760 L874,850 L871,851 L766,811 L598,739 L490,685 L442,657Z"/><path style="--l:547" d="M554,623 L573,620 L585,616 L600,608 L614,596 L637,601 L659,603 L691,600 L746,658 L789,708 L774,709 L740,704 L687,689 L635,668 L582,641Z"/><path style="--l:425" d="M602,170 L545,181 L451,191 L426,191 L416,188 L396,172 L398,170 L436,164 L507,159 L569,162 L587,165Z"/><path style="--l:531" d="M413,145 L432,122 L453,90 L500,91 L553,99 L596,114 L614,124 L629,135 L642,148 L651,161 L649,162 L627,154 L599,147 L547,140 L493,139Z"/><path style="--l:205" d="M311,87 L298,98 L294,106 L293,123 L295,130 L301,139 L311,146 L317,148 L336,147 L346,141 L355,128 L357,113 L354,103 L348,94 L335,86 L317,85Z"/><path style="--l:6009" d="M194,79 L216,64 L240,52 L265,44 L300,39 L334,40 L360,45 L390,57 L403,65 L416,76 L419,81 L407,100 L350,168 L378,199 L357,214 L342,230 L330,252 L323,281 L345,260 L364,247 L365,251 L361,264 L361,287 L367,306 L372,313 L378,287 L385,274 L397,261 L401,293 L410,314 L417,324 L433,339 L472,361 L498,379 L542,416 L575,450 L606,487 L638,531 L660,565 L659,567 L649,567 L626,563 L586,548 L542,524 L487,486 L503,518 L526,549 L548,571 L565,584 L565,586 L556,588 L527,587 L506,582 L483,573 L437,545 L415,528 L383,499 L390,521 L407,553 L429,582 L455,607 L433,608 L407,602 L375,588 L351,573 L335,560 L316,541 L295,511 L285,489 L280,470 L280,431 L286,412 L293,400 L308,384 L319,376 L341,366 L354,363 L373,361 L394,362 L381,351 L361,343 L350,341 L329,341 L301,348 L289,354 L274,365 L256,387 L248,403 L242,423 L240,436 L240,463 L246,493 L252,511 L264,536 L287,571 L306,594 L357,642 L409,680 L448,704 L492,728 L564,763 L722,830 L743,841 L908,1018 L912,1023 L902,1025 L886,1023 L876,1020 L858,1010 L723,873 L717,869 L798,996 L790,996 L770,987 L753,970 L648,836 L634,821 L564,809 L549,795 L538,788 L534,817 L524,845 L512,859 L504,863 L499,863 L486,847 L467,814 L444,780 L424,758 L410,747 L386,734 L372,729 L394,761 L408,784 L407,785 L370,776 L329,760 L280,734 L237,704 L199,669 L175,641 L148,601 L124,550 L114,519 L108,489 L105,461 L105,434 L107,434 L114,457 L127,482 L142,502 L164,523 L169,478 L179,438 L192,403 L216,356 L196,369 L172,394 L159,414 L146,445 L136,414 L133,390 L134,358 L139,332 L123,342 L107,355 L86,377 L72,396 L71,391 L79,353 L94,311 L111,276 L137,234 L80,261 L78,260 L94,231 L123,170 L140,141 L165,107Z"/><path style="--l:4806" d="M167,50 L137,79 L112,112 L92,146 L38,256 L18,288 L1,310 L8,312 L21,312 L44,309 L53,306 L56,307 L41,348 L31,399 L29,440 L34,486 L37,498 L65,462 L66,463 L71,505 L82,549 L101,596 L122,634 L144,665 L187,712 L232,749 L270,774 L324,877 L215,1000 L157,997 L138,1001 L125,1008 L114,1018 L104,1035 L102,1043 L513,1043 L507,1028 L501,1020 L486,1010 L474,1007 L441,1010 L432,1009 L508,902 L534,887 L552,865 L559,849 L564,847 L614,856 L725,995 L739,1009 L753,1019 L770,1027 L788,1032 L818,1033 L826,1031 L840,1042 L855,1050 L889,1059 L928,1058 L942,1055 L961,1047 L968,1038 L968,1033 L965,1028 L825,873 L827,872 L894,896 L946,912 L958,911 L965,906 L968,897 L965,888 L929,851 L815,743 L828,740 L839,733 L843,724 L840,712 L804,667 L687,535 L645,474 L613,434 L597,416 L553,373 L513,342 L457,308 L446,297 L440,285 L438,271 L440,260 L445,248 L463,229 L484,219 L585,206 L654,190 L664,192 L699,205 L698,192 L690,165 L683,150 L669,129 L648,107 L639,100 L611,83 L571,68 L539,61 L507,57 L455,55 L447,51 L420,30 L398,18 L370,8 L347,3 L331,1 L292,1 L246,9 L218,19 L198,29Z"/></svg></div><p id="cargaPrendaTxt">Sacando la prenda del perchero…</p><div class="barrita"><i></i></div></div></div>
+
+<!-- ============ Barra de carga superior ============ -->
+
+<div id="carga" role="progressbar" aria-label="Cargando la tienda" aria-valuemin="0" aria-valuemax="100"></div>
+
+<!-- ============ Franja de promoción que se desplaza ============ -->
+
+<div class="franja" role="region" aria-label="Novedades"><div class="franja-pista" id="franjaPista"></div></div>
+
+<!-- ============ Encabezado negro fijo con categorías ============ -->
+
+<header id="cabecera">
+  <div class="wrap barra">
+    <button class="icono" id="abrirMenu" aria-label="Abrir menú"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="logo" href="#inicio" aria-label="Origin Crow, inicio"><span class="ave-logo"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 969 1061"><path style="--l:590" d="M434,832 L470,888 L387,1005 L383,1009 L330,1009 L320,1002 L307,998 L272,999 L271,997 L360,895 L390,875 L395,868 L399,857 L402,826 L404,825Z"/><path style="--l:1024" d="M422,643 L462,642 L478,638 L497,629 L563,670 L629,703 L702,730 L729,737 L754,741 L777,760 L874,850 L871,851 L766,811 L598,739 L490,685 L442,657Z"/><path style="--l:547" d="M554,623 L573,620 L585,616 L600,608 L614,596 L637,601 L659,603 L691,600 L746,658 L789,708 L774,709 L740,704 L687,689 L635,668 L582,641Z"/><path style="--l:425" d="M602,170 L545,181 L451,191 L426,191 L416,188 L396,172 L398,170 L436,164 L507,159 L569,162 L587,165Z"/><path style="--l:531" d="M413,145 L432,122 L453,90 L500,91 L553,99 L596,114 L614,124 L629,135 L642,148 L651,161 L649,162 L627,154 L599,147 L547,140 L493,139Z"/><path style="--l:205" d="M311,87 L298,98 L294,106 L293,123 L295,130 L301,139 L311,146 L317,148 L336,147 L346,141 L355,128 L357,113 L354,103 L348,94 L335,86 L317,85Z"/><path style="--l:6009" d="M194,79 L216,64 L240,52 L265,44 L300,39 L334,40 L360,45 L390,57 L403,65 L416,76 L419,81 L407,100 L350,168 L378,199 L357,214 L342,230 L330,252 L323,281 L345,260 L364,247 L365,251 L361,264 L361,287 L367,306 L372,313 L378,287 L385,274 L397,261 L401,293 L410,314 L417,324 L433,339 L472,361 L498,379 L542,416 L575,450 L606,487 L638,531 L660,565 L659,567 L649,567 L626,563 L586,548 L542,524 L487,486 L503,518 L526,549 L548,571 L565,584 L565,586 L556,588 L527,587 L506,582 L483,573 L437,545 L415,528 L383,499 L390,521 L407,553 L429,582 L455,607 L433,608 L407,602 L375,588 L351,573 L335,560 L316,541 L295,511 L285,489 L280,470 L280,431 L286,412 L293,400 L308,384 L319,376 L341,366 L354,363 L373,361 L394,362 L381,351 L361,343 L350,341 L329,341 L301,348 L289,354 L274,365 L256,387 L248,403 L242,423 L240,436 L240,463 L246,493 L252,511 L264,536 L287,571 L306,594 L357,642 L409,680 L448,704 L492,728 L564,763 L722,830 L743,841 L908,1018 L912,1023 L902,1025 L886,1023 L876,1020 L858,1010 L723,873 L717,869 L798,996 L790,996 L770,987 L753,970 L648,836 L634,821 L564,809 L549,795 L538,788 L534,817 L524,845 L512,859 L504,863 L499,863 L486,847 L467,814 L444,780 L424,758 L410,747 L386,734 L372,729 L394,761 L408,784 L407,785 L370,776 L329,760 L280,734 L237,704 L199,669 L175,641 L148,601 L124,550 L114,519 L108,489 L105,461 L105,434 L107,434 L114,457 L127,482 L142,502 L164,523 L169,478 L179,438 L192,403 L216,356 L196,369 L172,394 L159,414 L146,445 L136,414 L133,390 L134,358 L139,332 L123,342 L107,355 L86,377 L72,396 L71,391 L79,353 L94,311 L111,276 L137,234 L80,261 L78,260 L94,231 L123,170 L140,141 L165,107Z"/><path style="--l:4806" d="M167,50 L137,79 L112,112 L92,146 L38,256 L18,288 L1,310 L8,312 L21,312 L44,309 L53,306 L56,307 L41,348 L31,399 L29,440 L34,486 L37,498 L65,462 L66,463 L71,505 L82,549 L101,596 L122,634 L144,665 L187,712 L232,749 L270,774 L324,877 L215,1000 L157,997 L138,1001 L125,1008 L114,1018 L104,1035 L102,1043 L513,1043 L507,1028 L501,1020 L486,1010 L474,1007 L441,1010 L432,1009 L508,902 L534,887 L552,865 L559,849 L564,847 L614,856 L725,995 L739,1009 L753,1019 L770,1027 L788,1032 L818,1033 L826,1031 L840,1042 L855,1050 L889,1059 L928,1058 L942,1055 L961,1047 L968,1038 L968,1033 L965,1028 L825,873 L827,872 L894,896 L946,912 L958,911 L965,906 L968,897 L965,888 L929,851 L815,743 L828,740 L839,733 L843,724 L840,712 L804,667 L687,535 L645,474 L613,434 L597,416 L553,373 L513,342 L457,308 L446,297 L440,285 L438,271 L440,260 L445,248 L463,229 L484,219 L585,206 L654,190 L664,192 L699,205 L698,192 L690,165 L683,150 L669,129 L648,107 L639,100 L611,83 L571,68 L539,61 L507,57 L455,55 L447,51 L420,30 L398,18 L370,8 L347,3 L331,1 L292,1 L246,9 L218,19 L198,29Z"/></svg><img src="/img/cuervo-blanco.webp" alt="" width="35" height="38"></span><span class="palabra-logo"><img src="/img/letras-nuevo.webp" alt="" width="176" height="20"></span></a>
+    <ul class="navcat" aria-label="Categorías">
+      <li class="con-menu" data-mega="Colecciones"><a href="#tienda" aria-haspopup="true">Colecciones</a><div class="mega"></div></li>
+      <li><a href="#drop">Lo nuevo</a></li>
+      <li class="con-menu" data-mega="Camisetas"><a href="#tienda" data-filtro="Camisetas" aria-haspopup="true">Camisetas</a><div class="mega"></div></li>
+      <li class="con-menu" data-mega="Buzos"><a href="#tienda" data-filtro="Buzos" aria-haspopup="true">Buzos</a><div class="mega"></div></li>
+      <li class="con-menu" data-mega="Headwear"><a href="#tienda" data-filtro="Headwear" aria-haspopup="true">Headwear</a><div class="mega"></div></li>
+      <li class="con-menu" data-mega="Chaquetas"><a href="#tienda" data-filtro="Chaquetas" aria-haspopup="true">Chaquetas</a><div class="mega"></div></li>
+      <li><a href="#tienda" data-filtro="Descuentos" class="punto">Descuentos</a></li>
+    </ul>
+    <div class="iconos">
+      <button class="icono" id="abrirBuscar" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      <button class="icono" id="abrirCuenta" aria-label="Mi cuenta"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+      <button class="icono" id="abrirCarrito" aria-label="Carrito"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span id="conteo">0</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="pagina" id="pagina">
+<main id="inicio">
+
+<!-- ============ Portada: banners que cambian solos ============ -->
+
+<section class="portada" aria-roledescription="carrusel" aria-label="Novedades">
+  <div class="diapos" id="diapos">
+    <div class="diapo" style="--fondo:#0b0a0c;--pos:50% 45%" role="group" aria-roledescription="diapositiva" aria-label="1 de 2: Colección Origen">
+      <div class="medio"><img src="/img/n/campana-banco.webp" srcset="/img/n/campana-banco-800.webp 800w, /img/n/campana-banco.webp 1600w" sizes="100vw" alt="Tres personas sentadas en una banca de concreto con prendas Origin Crow" fetchpriority="high" decoding="async" width="1600" height="1041"></div>
+      <div class="texto">
+        <p>Drop 01 · Colección Origen</p>
+        <h2>Cuervos en la calle<small>Camisetas desde $119.900</small></h2>
+        <p>Ediciones numeradas · QR único por prenda</p>
+        <a class="btn" href="#drop">COMPRA YA</a>
+        <img class="marquita" src="/img/letras-nuevo.webp" alt="Origin Crow">
+      </div>
+    </div>
+    <div class="diapo" style="--fondo:#7a1a1f;--pos:50% 30%" role="group" aria-roledescription="diapositiva" aria-label="2 de 2: Racing Division">
+      <div class="medio"><img src="/img/n/campana-escalas.webp" alt="Tres personas en unas escaleras de concreto con el hoodie Metal rojo, el jersey Japón y la chaqueta Racing Division" loading="lazy"></div>
+      <div class="texto">
+        <p>Nuevo drop</p>
+        <h2>Racing Division<small>Chaquetas, hoodies y jerseys</small></h2>
+        <p>Edición de 50 piezas</p>
+        <a class="btn" href="#drop">VER EL DROP</a>
+      </div>
+    </div>
+  </div>
+  <button class="ant" data-diapo="-1" aria-label="Anterior"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button class="sig" data-diapo="1" aria-label="Siguiente"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div class="puntitos" id="puntitos"></div>
+</section>
+
+<!-- ============ Barra de secciones que sigue el scroll (como en El Rincón Dulce) ============ -->
+
+<!-- ============ Lo nuevo ============ -->
+
+<section class="drop" id="drop" aria-roledescription="carrusel" aria-label="El drop: prendas destacadas" tabindex="-1">
+  <div class="drop-escena">
+    <div class="drop-palabra" aria-hidden="true"><span id="dropPalabra">COBALTO</span></div>
+    <p class="drop-lema"><small>MENOS, PERO MEJOR</small>Tu calle.<br>Redefinida.</p>
+    <p class="drop-arriba">COLECCIÓN 01 <b>EL DROP DE LA SEMANA</b></p>
+    <p class="drop-sello"><img src="/img/cuervo-negro.webp" alt=""><span>HECHO EN MEDELLÍN<br>NUMERADA UNA A UNA</span></p>
+    <div class="drop-pista" id="dropPista"></div>
+    <p class="drop-tela" id="dropTela"></p>
+    <button class="drop-girar" id="dropGirar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg><span id="dropGirarTxt">VER ESPALDA</span></button>
+    <p class="drop-arrastra" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 0 1 3 0V12m0-1v-.5a1.5 1.5 0 0 1 3 0V12m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.7-2.3L4.5 16a1.5 1.5 0 0 1 2.4-1.8L8 15.5"/></svg>ARRASTRA PARA EXPLORAR</p>
+  </div>
+  <div class="drop-barra">
+    <div class="drop-nombre"><small id="dropCat">Buzos · oversize</small><h2 id="dropNombre">Hoodie Gótico Azul</h2></div>
+    <div class="drop-precio" id="dropPrecio">$229.900</div>
+    <div class="drop-colores"><small>LAS 6 PIEZAS <b id="dropColor">Pieza única</b></small><div id="dropPuntos" role="group" aria-label="Elegir pieza del drop"></div></div>
+    <div class="drop-tallas"><small>TALLA</small><div id="dropTallas" role="group" aria-label="Talla"></div></div>
+    <div class="drop-acciones">
+      <div class="drop-botones">
+        <button class="drop-pill" id="dropVer" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/></svg>Detalle de la prenda</button>
+        <button class="drop-pill" id="dropGuia" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="1.5"/><path d="M6 7v4M10 7v3M14 7v4M18 7v3"/></svg>Guía de talla</button>
+      </div>
+      <button class="drop-agregar" id="dropAgregar">AGREGAR A LA BOLSA <i aria-hidden="true">+</i></button>
+    </div>
+  </div>
+  <div class="drop-pie">
+    <span class="drop-cuenta"><b id="dropN">01</b><i><em id="dropLinea"></em></i><span id="dropTotal">08</span></span>
+    <span class="drop-flechas"><button id="dropAnt" aria-label="Prenda anterior"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button id="dropSig" aria-label="Prenda siguiente"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></span>
+  </div>
+  <p class="sr-solo" aria-live="polite" id="dropVivo"></p>
+</section>
+
+<!-- ============ El perchero: las prendas reales cuelgan y salen al tocarlas ============ -->
+
+<section class="perchero sinsel" id="perchero" aria-labelledby="t-perchero">
+  <div class="wrap">
+    <div class="cabeza" style="margin-bottom:0">
+      <div><h2 class="titulo" id="t-perchero">El perchero</h2><p class="bajada">Lo que no está en el drop, colgado como en la tienda. Pasa el cursor para ver la espalda.</p></div>
+      <div class="flechas"><button data-carril="ganchos" data-dir="-1" aria-label="Anteriores"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button data-carril="ganchos" data-dir="1" aria-label="Siguientes"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+    </div>
+  </div>
+  <div class="colgador">
+        <ul class="ganchos" id="ganchos" aria-label="Prendas en el perchero"></ul>
+  </div>
+</section>
+
+<section class="vitrina oscuro sinsel" id="vitrina" aria-labelledby="t-vitrina">
+  <div class="wrap">
+    <div class="cabeza"><div><h2 class="titulo" id="t-vitrina">La vitrina</h2><p class="bajada">Gorras y buckets bordados. Elige uno para verlo de cerca.</p></div><div class="vit-filtros" id="vitFiltros" role="group" aria-label="Filtrar la vitrina"></div></div>
+    <div class="vitrina-cuerpo">
+      <a class="afiche" href="#tienda" data-filtro="Headwear"><img src="/img/n/campana-headwear.webp" alt="Campaña Origin Crow Headwear: bucket negro lavado y gorra hueso con el cuervo" loading="lazy" decoding="async" width="900" height="1600"><span>VER TODO EL HEADWEAR <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a>
+      <div class="mueble" id="mueble"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Total looks ============ -->
+
+<section class="seccion" id="looks" aria-labelledby="t-looks">
+  <div class="wrap">
+    <div class="cabeza"><div><h2 class="titulo" id="t-looks">Total looks</h2><p class="bajada">Elige un look y llévate todas las piezas.</p></div><div class="flechas"><button data-carril="filaLooks" data-dir="-1" aria-label="Anteriores"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button data-carril="filaLooks" data-dir="1" aria-label="Siguientes"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div>
+    <div class="fila-looks" id="filaLooks" role="group" aria-label="Looks"></div>
+    <div class="detalle-look" id="detalleLook" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ============ Categorías destacadas ============ -->
+
+<!-- ============ La vitrina: accesorios bajo la luz ============ -->
+
+<!-- ============ La tienda con filtros ============ -->
+
+<section class="seccion" id="tienda" aria-labelledby="t-tienda">
+  <div class="wrap">
+    <div class="cabeza"><div><h2 class="titulo" id="t-tienda">Toda la tienda</h2><p class="bajada" id="tiendaCuenta">Todos los productos</p></div></div>
+    <div class="chips" id="chips" role="group" aria-label="Filtrar por categoría"></div>
+    <div class="orden-bar"><span>Ordenar por</span><div class="seg" id="orden" role="radiogroup" aria-label="Ordenar productos"><i class="seg-luz" aria-hidden="true"></i><button role="radio" aria-checked="true" data-orden="vendidos">Más vendidos</button><button role="radio" aria-checked="false" data-orden="nuevo">Lo más nuevo</button><button role="radio" aria-checked="false" data-orden="menor">Menor precio</button><button role="radio" aria-checked="false" data-orden="mayor">Mayor precio</button></div></div>
+    <div class="rejilla" id="rejilla" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ============ Marca: tres promesas ============ -->
+
+<!-- ============ Autenticidad: verificar una prenda ============ -->
+
+<section class="verificar oscuro" id="verificar" aria-labelledby="t-ver">
+  <div class="wrap">
+    <div>
+      <h2 class="titulo" id="t-ver">Verifica tu prenda</h2>
+      <p class="texto">Cada prenda Origin Crow tiene un QR único cosido en la etiqueta interior.</p>
+      <p class="asi">Así de fácil</p>
+      <ol class="pasos">
+        <li class="paso"><span class="num">1</span><div><b>Busca el QR</b><p>Está cosido en la etiqueta de adentro, junto a la talla.</p></div></li>
+        <li class="paso"><span class="num">2</span><div><b>Escanéalo con la cámara</b><p>No tienes que instalar nada: se abre la ficha de tu prenda con su número de edición.</p></div></li>
+        <li class="paso"><span class="num">3</span><div><b>Hazla tuya</b><p>Vincúlala a tu cuenta. Si alguien más la escanea, verá que es original y que ya tiene dueño.</p></div></li>
+      </ol>
+      <form class="buscador-qr" id="formQr">
+        <label class="sr" for="codigoQr">Código de la prenda</label>
+        <input id="codigoQr" name="codigoQr" placeholder="Código, ej. OC-2026-0007-B04D" autocomplete="off" spellcheck="false">
+        <button class="btn claro" type="submit">VERIFICAR</button>
+      </form>
+      <p class="nota">El código está debajo del QR, en la etiqueta interior. Si inicias sesión, el escaneo queda en tu historial.</p>
+    </div>
+    <div class="ficha" id="ficha" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ============ Preguntas frecuentes ============ -->
+
+<section class="seccion faq" id="dudas" aria-labelledby="t-faq">
+  <div class="wrap">
+    <div><h2 class="titulo" id="t-faq">Resolvemos tus dudas</h2><p class="bajada">¿No encuentras la respuesta? Escríbenos por WhatsApp.</p></div>
+    <div>
+      <details><summary>¿Cómo sé cuál es mi talla?</summary><p>Las camisetas son de horma regular; si te gusta suelta, pide una talla más. En cada producto, al elegir talla, verás cuáles quedan disponibles.</p></details>
+      <details><summary>¿Cómo verifico que mi prenda es original?</summary><p>Escanea el QR de la etiqueta interior con la cámara del celular. Si la página dice «Auténtica» y el número coincide con la etiqueta, es original.</p></details>
+      <details><summary>¿Cuánto tarda el envío?</summary><p>Entre 2 y 5 días hábiles según tu ciudad. Es gratis en compras desde $250.000.</p></details>
+      <details><summary>¿Puedo cambiar la talla?</summary><p>Sí, dentro de los 30 días siguientes a la entrega, con la etiqueta y sin uso. El cambio no tiene costo.</p></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ Pie de página (estilo Madkat: suscripción, columnas y el nombre gigante) ============ -->
+
+<footer>
+  <div class="wrap">
+    <div class="pie">
+      <div class="pie-sus">
+        <h3>No te pierdas el próximo drop</h3>
+        <form id="formSus" novalidate>
+          <div class="campo-sus"><label class="sr" for="correoSus">Correo</label><input id="correoSus" type="email" placeholder="tu@correo.com" autocomplete="email"><button type="submit">Suscribirme</button></div>
+          <label class="check"><input type="checkbox" id="aceptoSus"> Soy mayor de 18 años y quiero recibir por correo los lanzamientos de Origin Crow, con 10% en mi primera compra.</label>
+          <p class="legal-sus">Origin Crow usará tu correo solo para enviarte novedades con tu consentimiento. Puedes darte de baja cuando quieras desde cualquier correo. Más información en la <a href="/privacidad">Política de privacidad</a>.</p>
+          <p class="msj" id="msjSus" aria-live="polite"></p>
+        </form>
+      </div>
+      <div><h3>La marca</h3><ul><li><a href="#verificar">Una prenda, un QR</a></li><li><a href="#drop">El drop</a></li><li><a href="#looks">Total looks</a></li><li><a href="#vitrina">La vitrina</a></li></ul></div>
+      <div><h3>Ayuda</h3><ul><li><a href="/terminos#cambios">Cambios, devoluciones y garantías</a></li><li><a href="/terminos#envios">Política de envíos</a></li><li><a href="#dudas">Preguntas frecuentes</a></li><li><a href="/cuenta?ver=pedidos" data-cuenta>Mis pedidos</a></li><li><a href="#" data-abrir-chat>Escríbenos tus PQRS</a></li></ul></div>
+      <div class="pie-redes"><h3>Contacto</h3><ul class="pie-contacto" id="pieContacto"><li><b>Origin Crow</b></li><li>Medellín, Colombia</li></ul><nav class="redes" aria-label="Redes sociales">
+        <a href="#" aria-label="Instagram de Origin Crow"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.4" cy="6.6" r="1.25"/></svg></a>
+        <a href="#" aria-label="Facebook de Origin Crow"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-1.6 19.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 12 2z"/></svg></a>
+        <a href="#" aria-label="YouTube de Origin Crow"><svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/></svg></a>
+        <a href="#" aria-label="TikTok de Origin Crow"><svg viewBox="0 0 24 24"><path d="M16.6 2h-3.3v13.2a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9a6.2 6.2 0 1 0 5.3 6.2V8.4a7.9 7.9 0 0 0 4.4 1.3V6.4a4.5 4.5 0 0 1-4.4-4.4z"/></svg></a>
+        <a href="#" aria-label="WhatsApp de Origin Crow"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg></a>
+      </nav></div>
+    </div>
+    <div class="gigante"><img src="/img/letras-nuevo.webp" alt="Origin Crow" loading="lazy" width="1790" height="204"></div>
+    <div class="legal"><span>© 2026 Origin Crow®. Todos los derechos reservados.</span><nav aria-label="Legal"><a href="/privacidad">Política de privacidad</a><a href="/terminos">Términos y condiciones</a><a href="/aviso-legal">Aviso legal</a><a href="#" data-cookies>Preferencias de cookies</a><a href="/uso-ia">Uso de IA</a><a href="#" data-a11y>Accesibilidad</a><a class="sic" href="https://www.sic.gov.co" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Superintendencia de Industria y Comercio</a></nav></div>
+    <p class="pie-empresa" id="pieEmpresa" hidden></p>
+  </div>
+</footer>
+</div>
+
+<!-- ============ El cuervo escondido: aparece si bajas con fuerza y chocas contra el final ============ -->
+
+<div id="escondido" aria-hidden="true">
+  <div>
+    <div class="esc-fila">
+      <div class="esc-cuervo"><svg viewBox="0 0 969 1061"><path style="--l:590" d="M434,832 L470,888 L387,1005 L383,1009 L330,1009 L320,1002 L307,998 L272,999 L271,997 L360,895 L390,875 L395,868 L399,857 L402,826 L404,825Z"/><path style="--l:1024" d="M422,643 L462,642 L478,638 L497,629 L563,670 L629,703 L702,730 L729,737 L754,741 L777,760 L874,850 L871,851 L766,811 L598,739 L490,685 L442,657Z"/><path style="--l:547" d="M554,623 L573,620 L585,616 L600,608 L614,596 L637,601 L659,603 L691,600 L746,658 L789,708 L774,709 L740,704 L687,689 L635,668 L582,641Z"/><path style="--l:425" d="M602,170 L545,181 L451,191 L426,191 L416,188 L396,172 L398,170 L436,164 L507,159 L569,162 L587,165Z"/><path style="--l:531" d="M413,145 L432,122 L453,90 L500,91 L553,99 L596,114 L614,124 L629,135 L642,148 L651,161 L649,162 L627,154 L599,147 L547,140 L493,139Z"/><path style="--l:205" d="M311,87 L298,98 L294,106 L293,123 L295,130 L301,139 L311,146 L317,148 L336,147 L346,141 L355,128 L357,113 L354,103 L348,94 L335,86 L317,85Z"/><path style="--l:6009" d="M194,79 L216,64 L240,52 L265,44 L300,39 L334,40 L360,45 L390,57 L403,65 L416,76 L419,81 L407,100 L350,168 L378,199 L357,214 L342,230 L330,252 L323,281 L345,260 L364,247 L365,251 L361,264 L361,287 L367,306 L372,313 L378,287 L385,274 L397,261 L401,293 L410,314 L417,324 L433,339 L472,361 L498,379 L542,416 L575,450 L606,487 L638,531 L660,565 L659,567 L649,567 L626,563 L586,548 L542,524 L487,486 L503,518 L526,549 L548,571 L565,584 L565,586 L556,588 L527,587 L506,582 L483,573 L437,545 L415,528 L383,499 L390,521 L407,553 L429,582 L455,607 L433,608 L407,602 L375,588 L351,573 L335,560 L316,541 L295,511 L285,489 L280,470 L280,431 L286,412 L293,400 L308,384 L319,376 L341,366 L354,363 L373,361 L394,362 L381,351 L361,343 L350,341 L329,341 L301,348 L289,354 L274,365 L256,387 L248,403 L242,423 L240,436 L240,463 L246,493 L252,511 L264,536 L287,571 L306,594 L357,642 L409,680 L448,704 L492,728 L564,763 L722,830 L743,841 L908,1018 L912,1023 L902,1025 L886,1023 L876,1020 L858,1010 L723,873 L717,869 L798,996 L790,996 L770,987 L753,970 L648,836 L634,821 L564,809 L549,795 L538,788 L534,817 L524,845 L512,859 L504,863 L499,863 L486,847 L467,814 L444,780 L424,758 L410,747 L386,734 L372,729 L394,761 L408,784 L407,785 L370,776 L329,760 L280,734 L237,704 L199,669 L175,641 L148,601 L124,550 L114,519 L108,489 L105,461 L105,434 L107,434 L114,457 L127,482 L142,502 L164,523 L169,478 L179,438 L192,403 L216,356 L196,369 L172,394 L159,414 L146,445 L136,414 L133,390 L134,358 L139,332 L123,342 L107,355 L86,377 L72,396 L71,391 L79,353 L94,311 L111,276 L137,234 L80,261 L78,260 L94,231 L123,170 L140,141 L165,107Z"/><path style="--l:4806" d="M167,50 L137,79 L112,112 L92,146 L38,256 L18,288 L1,310 L8,312 L21,312 L44,309 L53,306 L56,307 L41,348 L31,399 L29,440 L34,486 L37,498 L65,462 L66,463 L71,505 L82,549 L101,596 L122,634 L144,665 L187,712 L232,749 L270,774 L324,877 L215,1000 L157,997 L138,1001 L125,1008 L114,1018 L104,1035 L102,1043 L513,1043 L507,1028 L501,1020 L486,1010 L474,1007 L441,1010 L432,1009 L508,902 L534,887 L552,865 L559,849 L564,847 L614,856 L725,995 L739,1009 L753,1019 L770,1027 L788,1032 L818,1033 L826,1031 L840,1042 L855,1050 L889,1059 L928,1058 L942,1055 L961,1047 L968,1038 L968,1033 L965,1028 L825,873 L827,872 L894,896 L946,912 L958,911 L965,906 L968,897 L965,888 L929,851 L815,743 L828,740 L839,733 L843,724 L840,712 L804,667 L687,535 L645,474 L613,434 L597,416 L553,373 L513,342 L457,308 L446,297 L440,285 L438,271 L440,260 L445,248 L463,229 L484,219 L585,206 L654,190 L664,192 L699,205 L698,192 L690,165 L683,150 L669,129 L648,107 L639,100 L611,83 L571,68 L539,61 L507,57 L455,55 L447,51 L420,30 L398,18 L370,8 L347,3 L331,1 L292,1 L246,9 L218,19 L198,29Z"/></svg></div>
+      <div class="globo" id="escGlobo">Hasta aquí llega la tienda.</div>
+    </div>
+    <p class="esc-sub"><span id="escSub">Más abajo ya no hay nada.</span> <button type="button" id="escSubir" tabindex="-1">Volver arriba <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button></p>
+  </div>
+</div>
+
+<!-- ============ Capas: menú, buscador, carrito, elegir talla, video ampliado ============ -->
+
+<!-- ============ Escenario: la prenda sale del perchero o de la vitrina ============ -->
+
+<div class="escenario sinsel" id="escenario" role="dialog" aria-modal="true" aria-labelledby="escTitulo" hidden>
+  <button class="cerrar" id="escCerrar" aria-label="Volver">×</button>
+  <div class="esc-visual" id="escVisual"></div>
+  <div class="esc-info">
+    <div class="sobre" id="escSobre"></div>
+    <h3 id="escTitulo"></h3>
+    <div class="precio" id="escPrecio"></div>
+    <p id="escNota"></p>
+    <div class="acciones" id="escAcciones"></div>
+  </div>
+</div>
+
+<!-- ============ Página de producto (se abre al tocar una prenda) ============ -->
+
+<div id="pdp" role="dialog" aria-modal="true" aria-labelledby="pdpNombre" aria-hidden="true">
+  <div class="pdp-top"><img src="/img/cuervo-blanco.webp" alt=""><span class="migas" id="pdpMigas"></span><button id="pdpCerrar" aria-label="Volver a la tienda"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg> VOLVER</button></div>
+  <div class="pdp-fija" id="pdpFija"></div>
+  <div class="pdp-grid">
+    <div class="pdp-fotos" id="pdpFotos"></div>
+    <aside class="pdp-info" id="pdpInfo"></aside>
+  </div>
+  <section class="pdp-sec pdp-faq" aria-labelledby="pdpFaqT"><h2 id="pdpFaqT">Resolvemos tus dudas</h2>
+    <details><summary>¿Debo pedir una talla menos si el corte es oversize?</summary><p>Si te gusta como se ve en las fotos, pide tu talla de siempre. Si prefieres que te quede más ajustada, pide una talla menos. En la guía de medidas tienes el pecho y el largo de cada talla.</p></details>
+    <details><summary>¿La camiseta se va a encoger o el estampado se va a agrietar?</summary><p>La tela viene prelavada y el estampado es de alta densidad. Lávala por el revés, en agua fría y sin secadora, y se mantiene como el primer día.</p></details>
+    <details><summary>¿Cuánto tarda el envío y es seguro?</summary><p>24 horas en el Valle de Aburrá y de 2 a 5 días hábiles al resto del país. Te mandamos la guía por correo para que sigas el paquete.</p></details>
+    <details><summary>¿Qué pasa si me equivoco de talla?</summary><p>No te preocupes: el cambio de talla es gratis durante 30 días, con la prenda sin uso y la etiqueta puesta. Escríbenos por el chat y lo gestionamos.</p></details>
+    <details><summary>¿Cómo sé que mi prenda es original?</summary><p>Cada prenda trae un QR único cosido en la etiqueta. Escanéalo y verás su número de edición y el control de calidad.</p></details>
+  </section>
+  <section class="pdp-sec pdp-completa" aria-labelledby="pdpCompT"><div class="cabeza2"><h2 id="pdpCompT">Completa el look</h2><div><button data-pcar="-1" aria-label="Anteriores"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button data-pcar="1" aria-label="Siguientes"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div><div id="pdpCompleta"></div></section>
+  <div class="pdp-pie"><img src="/img/letras-nuevo.webp" alt="Origin Crow">Hecha en Medellín · cada prenda con su QR</div>
+  <div class="pdp-barra" id="pdpBarra"></div>
+</div>
+
+<div class="velo" id="velo"></div>
+
+<aside class="panel izq" id="menu" aria-label="Menú" aria-hidden="true">
+  <div class="m-top"><img src="/img/cuervo-blanco.webp" alt="Origin Crow"><button class="m-buscar" data-mbuscar><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>¿Qué estás buscando?</button><button class="m-cerrar" data-cerrar aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="m-cuerpo">
+    <a class="m-drop m-entra" href="#drop" data-cerrar><span><small>LO NUEVO</small><b>EL DROP</b><em>6 piezas recién salidas</em></span><img src="/img/sola/hoodie-azul-espalda.webp" alt="" loading="lazy"></a>
+    <p class="m-etq m-entra">COMPRAR</p>
+    <ul class="m-lista" id="mLista"></ul>
+    <p class="m-etq m-entra">COLECCIONES <span>desliza</span></p>
+    <div class="m-cols m-entra">
+      <a href="#tienda" data-filtro="col:Racing Division" data-cerrar><img src="/img/n/look-racing.webp" alt="" loading="lazy"><span>Racing<br>Division</span></a>
+      <a href="#tienda" data-filtro="col:Asia Look" data-cerrar><img src="/img/n/look-japon.webp" alt="" loading="lazy"><span>Asia<br>Look</span></a>
+      <a href="#tienda" data-filtro="col:Gótica" data-cerrar><img src="/img/n/campana-buzos.webp" alt="" loading="lazy"><span>Gótica</span></a>
+      <a href="#tienda" data-filtro="col:Origen" data-cerrar><img src="/img/n/campana-banco.webp" alt="" loading="lazy"><span>Origen</span></a>
+      <a href="#looks" data-cerrar><img src="/img/n/look-rojo.webp" alt="" loading="lazy"><span>Total<br>looks</span></a>
+    </div>
+    <div class="m-acciones m-entra">
+      <a href="#verificar" data-cerrar><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2"/></svg>Verificar<br>una prenda</a>
+      <a href="#" data-cuenta><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>Mis<br>pedidos</a>
+      <a href="#" data-mchat><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg>Hablar con<br>el cuervo</a>
+    </div>
+  </div>
+  <div class="m-pie"><span>© Origin Crow · Medellín</span><nav class="redes chicas" aria-label="Redes sociales"><a href="#" aria-label="Instagram de Origin Crow"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.4" cy="6.6" r="1.25"/></svg></a>
+        <a href="#" aria-label="Facebook de Origin Crow"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-1.6 19.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 12 2z"/></svg></a>
+        <a href="#" aria-label="YouTube de Origin Crow"><svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/></svg></a>
+        <a href="#" aria-label="TikTok de Origin Crow"><svg viewBox="0 0 24 24"><path d="M16.6 2h-3.3v13.2a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9a6.2 6.2 0 1 0 5.3 6.2V8.4a7.9 7.9 0 0 0 4.4 1.3V6.4a4.5 4.5 0 0 1-4.4-4.4z"/></svg></a>
+        <a href="#" aria-label="WhatsApp de Origin Crow"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg></a></nav></div>
+</aside>
+
+<aside class="panel der" id="buscador" aria-label="Buscar" aria-hidden="true">
+  <div class="top"><h2>BUSCAR</h2><button class="cerrar" data-cerrar aria-label="Cerrar">×</button></div>
+  <div class="cuerpo">
+    <label class="sr" for="q">Buscar productos</label>
+    <input id="q" type="search" placeholder="Camiseta, gorra, bucket…" autocomplete="off">
+    <div class="resultados" id="resultados"></div>
+  </div>
+</aside>
+
+<aside class="panel der" id="carrito" aria-label="Carrito" aria-hidden="true">
+  <div class="top"><h2>BOLSA DE COMPRAS<sup id="bolsaN"></sup></h2><button class="cerrar" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="cuerpo" id="carritoItems"></div>
+  <div class="resumen" id="carritoResumen"></div>
+</aside>
+
+<aside class="panel der" id="cuentaPanel" aria-label="Mi cuenta" aria-hidden="true">
+  <div class="top"><h2>MI CUENTA</h2><button class="cerrar" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="cuerpo cp">
+    <img class="cp-foto" src="/img/n/campana-banco.webp" alt="" loading="lazy">
+    <p class="cp-txt">Inicia sesión o regístrate para pagar tus pedidos, ver en qué van y dejar a tu nombre tus prendas numeradas.</p>
+    <button class="btn negro cp-btn" data-ir-cuenta="/cuenta">Iniciar sesión</button>
+    <p class="cp-o"><span>O ingresa con</span></p>
+    <div class="cp-redes">
+      <div class="cp-red"><button class="cp-circ fb" id="cpFacebook" aria-label="Entrar con Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M15.12 5.32H17V2.14A26 26 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V7.05c0-1.03.28-1.73 1.76-1.73z"/></svg></button><span>Facebook</span></div>
+      <div class="cp-red"><div class="cp-g" id="cpGoogle"><button class="cp-circ g" id="cpGoogleFalso" aria-label="Entrar con Google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg></button></div><span>Google</span></div>
+    </div>
+    <p class="cp-legal">Al entrar con Facebook o Google aceptas los <a href="/terminos">términos</a> y autorizas el tratamiento de tus datos según la <a href="/privacidad">política de privacidad</a>.</p>
+    <button class="btn cp-btn cp-registro" data-ir-cuenta="/cuenta?modo=registro">¿No tienes cuenta? Regístrate</button>
+  </div>
+</aside>
+
+<div class="consent" id="consent" hidden>
+  <div class="consent-card" id="avisoPolitica" hidden>
+    <button class="consent-x" id="politicaX" aria-label="Cerrar aviso"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <p>Nuestra Política de Tratamiento de Datos Personales fue actualizada.</p>
+    <a href="/privacidad" id="politicaVer">Lee el documento aquí</a>
+  </div>
+  <div class="consent-card" id="avisoCookies" role="dialog" aria-label="Cookies" hidden>
+    <p>Usamos cookies y el almacenamiento de tu navegador para que funcionen la bolsa de compras, tu sesión y el pago. Con tu permiso también podríamos medir visitas y el resultado de nuestras campañas. Puedes cambiar tu elección cuando quieras desde «Preferencias de cookies» al pie de la página. Más detalles en la <a href="/privacidad#navegador">política de protección de datos personales</a>.</p>
+    <div class="consent-opc" id="cookiesOpc" hidden>
+      <label><input type="checkbox" checked disabled><span><b>Necesarias</b>Bolsa, sesión y pago. Siempre activas.</span></label>
+      <label><input type="checkbox" id="cookiesMedicion"><span><b>Medición y campañas</b>Para saber qué prendas se ven más y cómo funcionan nuestros anuncios (por ejemplo, de Meta o Google). Hoy no hay herramientas activas; si las agregamos, solo se cargan con este permiso.</span></label>
+    </div>
+    <div class="consent-bot"><button class="btn" id="cookiesConfig">Configurar</button><button class="btn negro" id="cookiesOk">Aceptar</button></div>
+  </div>
+</div>
+
+<aside class="panel der" id="vistaR" aria-label="Vista rápida" aria-hidden="true">
+  <div class="vr-fotos" id="vrFotos"></div>
+  <div class="vr-info">
+    <div class="vr-top"><h2>Vista rápida</h2><button class="cerrar" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+    <div id="vrCuerpo"></div>
+  </div>
+</aside>
+
+<aside class="panel abajo" id="hoja" aria-label="Elegir talla" aria-hidden="true">
+  <div class="top"><h2 id="hojaTitulo">ELEGIR TALLA</h2><button class="cerrar" data-cerrar aria-label="Cerrar">×</button></div>
+  <div class="cuerpo" id="hojaCuerpo"></div>
+</aside>
+
+<div id="lightbox" role="dialog" aria-label="Video ampliado"><button class="cerrar" aria-label="Cerrar">×</button><video id="lightVideo" controls playsinline muted loop></video></div>
+<div id="avisos" aria-live="polite"></div>
+<button id="arriba" aria-label="Volver arriba"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
+<!-- ============ Chat con el cuervo (asistente de la tienda) ============ -->
+
+<div id="chatBurbuja" role="status" aria-live="polite"><button class="x" aria-label="Cerrar mensaje"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><b>¡Hola!</b><div class="escribe" aria-hidden="true"><i></i><i></i><i></i></div><p hidden>¿Buscas talla, envíos o qué combina con qué? Escríbeme.</p></div>
+<button id="chatBtn" aria-label="Abrir el chat de ayuda" aria-expanded="false" aria-controls="chat"><img src="/img/cuervo-blanco.webp" alt=""><span class="punto"></span></button>
+<section id="chat" role="dialog" aria-label="Chat de ayuda de Origin Crow" aria-hidden="true">
+  <div class="ch-cab">
+    <button class="ch-atras" id="chAtras" aria-label="Volver al inicio del chat"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    <div class="ch-av"><img src="/img/cuervo-blanco.webp" alt=""><i></i></div>
+    <div><b>Origin Crow <svg viewBox="0 0 24 24" aria-label="Cuenta verificada"><circle cx="12" cy="12" r="10" fill="#3d7fc4"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></b><small>En línea · Responde al instante</small></div>
+    <div class="acc"><button id="chGrande" aria-label="Agrandar el chat"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5"/></svg></button><button id="chCerrar" aria-label="Cerrar el chat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  </div>
+  <div class="ch-vista" id="chInicio">
+    <div class="ch-hola">¡Hola! Estamos en línea<span>Pregúntanos lo que quieras: tallas, envíos, tu pedido o qué combina con qué.</span></div>
+    <button class="ch-tarj" id="chIrChat"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg></span><span><b>Chatea con nosotros</b><small>Te respondemos al instante</small></span><span class="fl"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></button>
+    <div class="ch-faq"><h4>PREGUNTAS FRECUENTES</h4>
+      <button data-preg="¿Dónde está mi pedido?"><i>📦</i>¿Dónde está mi pedido?</button>
+      <button data-preg="Ayúdame a encontrar una prenda"><i>🔎</i>Ayúdame a encontrar una prenda</button>
+      <button data-preg="¿Cómo sé mi talla?"><i>📏</i>¿Cómo sé mi talla?</button>
+      <button data-preg="¿Cómo son los envíos y los cambios?"><i>🚚</i>¿Cómo son los envíos y los cambios?</button>
+      <button data-preg="¿Cómo verifico que mi prenda es original?"><i>QR</i>¿Cómo verifico que mi prenda es original?</button>
+    </div>
+    <div class="ch-faq" style="padding-bottom:16px"><h4>LO NUEVO</h4><div class="ch-prod-nuevo" id="chNuevo" style="margin:10px 0 0"></div></div>
+  </div>
+  <div class="ch-vista" id="chConv" hidden><div id="chMsjs" aria-live="polite"></div></div>
+  <form class="ch-pie" id="chForm"><label class="sr" for="chTexto">Escribe tu mensaje</label><input id="chTexto" placeholder="Escribe tu mensaje…" autocomplete="off" maxlength="300"><button aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></svg></button></form>
+  <div class="ch-tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="inicio"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Inicio</button><button role="tab" aria-selected="false" data-tab="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button></div>
+</section>

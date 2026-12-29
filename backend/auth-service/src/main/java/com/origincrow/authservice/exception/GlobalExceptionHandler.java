@@ -37,6 +37,33 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
     }
 
+    @ExceptionHandler(CorreoNoVerificadoException.class)
+    public ResponseEntity<java.util.Map<String, Object>> handleSinVerificar(CorreoNoVerificadoException ex) {
+        java.util.Map<String, Object> cuerpo = new java.util.LinkedHashMap<>();
+        cuerpo.put("mensaje", ex.getMessage());
+        cuerpo.put("estado", HttpStatus.FORBIDDEN.value());
+        cuerpo.put("codigo", "CORREO_SIN_VERIFICAR");
+        cuerpo.put("correo", ex.getCorreo());
+        cuerpo.put("fecha", LocalDateTime.now());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(cuerpo);
+    }
+
+    @ExceptionHandler(CaptchaException.class)
+    public ResponseEntity<java.util.Map<String, Object>> handleCaptcha(CaptchaException ex) {
+        java.util.Map<String, Object> cuerpo = new java.util.LinkedHashMap<>();
+        cuerpo.put("mensaje", ex.getMessage());
+        cuerpo.put("estado", HttpStatus.BAD_REQUEST.value());
+        cuerpo.put("codigo", "CAPTCHA");
+        cuerpo.put("fecha", LocalDateTime.now());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(cuerpo);
+    }
+
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<ErrorResponse> handleTooMany(TooManyAttemptsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(new ErrorResponse(ex.getMessage(), HttpStatus.TOO_MANY_REQUESTS.value(), LocalDateTime.now()));
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
 
@@ -47,6 +74,12 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+    }
+
+    @ExceptionHandler(ServicioNoDisponibleException.class)
+    public ResponseEntity<ErrorResponse> handleNoDisponible(ServicioNoDisponibleException ex) {
+        ErrorResponse error = new ErrorResponse(ex.getMessage(), HttpStatus.SERVICE_UNAVAILABLE.value(), LocalDateTime.now());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
     }
 
     @ExceptionHandler(BusinessException.class)

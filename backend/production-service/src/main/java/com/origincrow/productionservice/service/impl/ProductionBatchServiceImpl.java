@@ -10,6 +10,7 @@ import com.origincrow.productionservice.service.interfaces.ProductionBatchServic
 import lombok.RequiredArgsConstructor;
 import com.origincrow.productionservice.client.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 
 import java.time.LocalDateTime;
@@ -90,6 +91,7 @@ public class ProductionBatchServiceImpl implements ProductionBatchService {
     }
 
     @Override
+    @Transactional(readOnly = true) // los ítems del lote se cargan bajo demanda
     public List<ProductionBatchResponse> getAllProductionBatches() {
         return productionBatchRepository.findAll()
                 .stream()
@@ -98,6 +100,7 @@ public class ProductionBatchServiceImpl implements ProductionBatchService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ProductionBatchResponse getProductionBatchById(Long id) {
         ProductionBatch productionBatch = productionBatchRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Lote de producción no encontrado"));
@@ -106,6 +109,7 @@ public class ProductionBatchServiceImpl implements ProductionBatchService {
     }
 
     @Override
+    @Transactional(readOnly = true) // los ítems del lote se cargan bajo demanda
     public List<ProductionBatchResponse> getProductionBatchesByCollectionId(Long collectionId) {
         return productionBatchRepository.findByCollectionId(collectionId)
                 .stream()
@@ -114,6 +118,7 @@ public class ProductionBatchServiceImpl implements ProductionBatchService {
     }
 
     @Override
+    @Transactional(readOnly = true) // los ítems del lote se cargan bajo demanda
     public List<ProductionBatchResponse> getProductionBatchesByEstado(String estado) {
         return productionBatchRepository.findByEstado(estado)
                 .stream()

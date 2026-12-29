@@ -17,3 +17,17 @@ build/
 
 # Variables sensibles
 .env
+
+# Imágenes que se suben desde el estudio de diseño (se respaldan aparte, no van a GitHub)
+archivos/
+
+# Credenciales de Cloudflare si alguna vez usas cloudflared fuera de Docker
+.cloudflared/
+*.pem
+
+# Cobertura de Vitest
+frontend/coverage/
+
+# Ansible: inventario y secretos locales
+ansible/inventario.ini
+ansible/group_vars/secretos.yml

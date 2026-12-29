@@ -96,6 +96,10 @@ public class UserAdminServiceImpl implements UserAdminService {
         AppUser user = findUser(userId);
         String newRole = normalizeRole(rol);
 
+        if (user.getEliminada() != null) {
+            throw new BusinessException("Esta cuenta la eliminó su titular y no se puede cambiar");
+        }
+
         if (user.getCorreo().equalsIgnoreCase(currentAdminEmail) && !RoleNames.ADMINISTRADOR.equals(newRole)) {
             throw new BusinessException("No puede quitarse a sí mismo el rol de administrador");
         }
@@ -117,6 +121,10 @@ public class UserAdminServiceImpl implements UserAdminService {
     @Transactional
     public UserSummaryResponse updateStatus(Long userId, String estado, String currentAdminEmail) {
         AppUser user = findUser(userId);
+
+        if (user.getEliminada() != null) {
+            throw new BusinessException("Esta cuenta la eliminó su titular y no se puede reactivar");
+        }
 
         if (user.getCorreo().equalsIgnoreCase(currentAdminEmail) && INACTIVO.equals(estado)) {
             throw new BusinessException("No puede desactivar su propia cuenta");

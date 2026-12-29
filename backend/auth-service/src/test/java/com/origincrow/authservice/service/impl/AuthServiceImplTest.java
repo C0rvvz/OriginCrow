@@ -73,23 +73,20 @@ class AuthServiceImplTest {
         when(userRoleRepository.save(any(UserRole.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(jwtService.generateToken(any(AppUser.class), eq("CLIENTE")))
-                .thenReturn("jwt-token-test");
+        AppUser creado = authService.register(request);
 
-        AuthResponse response = authService.register(request);
-
-        assertThat(response).isNotNull();
-        assertThat(response.getToken()).isEqualTo("jwt-token-test");
-        assertThat(response.getUserId()).isEqualTo(1L);
-        assertThat(response.getNombre()).isEqualTo("Juan Cliente");
-        assertThat(response.getCorreo()).isEqualTo("cliente@origincrow.com");
-        assertThat(response.getRol()).isEqualTo("CLIENTE");
+        assertThat(creado).isNotNull();
+        assertThat(creado.getId()).isEqualTo(1L);
+        assertThat(creado.getNombre()).isEqualTo("Juan Cliente");
+        assertThat(creado.getCorreo()).isEqualTo("cliente@origincrow.com");
+        // la cuenta nace sin confirmar y sin sesión
+        assertThat(creado.getCorreoVerificado()).isFalse();
 
         verify(appUserRepository).existsByCorreo("cliente@origincrow.com");
         verify(appUserRepository).save(any(AppUser.class));
         verify(roleRepository).findByNombre("CLIENTE");
         verify(userRoleRepository).save(any(UserRole.class));
-        verify(jwtService).generateToken(any(AppUser.class), eq("CLIENTE"));
+        verify(jwtService, org.mockito.Mockito.never()).generateToken(any(AppUser.class), any());
     }
 
     @Test
@@ -120,13 +117,7 @@ class AuthServiceImplTest {
         when(userRoleRepository.save(any(UserRole.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(jwtService.generateToken(any(AppUser.class), eq("CLIENTE")))
-                .thenReturn("jwt-token-test");
-
-        AuthResponse response = authService.register(request);
-
-        assertThat(response.getRol()).isEqualTo("CLIENTE");
-        assertThat(response.getToken()).isEqualTo("jwt-token-test");
+        authService.register(request);
 
         verify(roleRepository).save(any(Role.class));
     }
@@ -265,6 +256,27 @@ class AuthServiceImplTest {
         assertThat(authService.isUserActive("nadie@origincrow.com")).isFalse();
     }
 
+    @Test
+    @DisplayName("Con la contraseña correcta pero el correo sin confirmar, no entra y avisa")
+    void loginSinVerificarAvisa() {
+        AppUser user = new AppUser();
+        user.setId(9L);
+        user.setCorreo("nuevo@origincrow.com");
+        user.setEstado("ACTIVO");
+        user.setCorreoVerificado(false);
+        user.setPasswordHash(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("Password123"));
+        when(appUserRepository.findByCorreo("nuevo@origincrow.com")).thenReturn(Optional.of(user));
+        LoginRequest r = new LoginRequest();
+        r.setCorreo("nuevo@origincrow.com");
+        r.setPassword("Password123");
+        assertThatThrownBy(() -> authService.login(r))
+                .isInstanceOf(com.origincrow.authservice.exception.CorreoNoVerificadoException.class);
+        // con la contraseña mala no revela que la cuenta está pendiente
+        r.setPassword("otra-clave-mala");
+        assertThatThrownBy(() -> authService.login(r))
+                .isInstanceOf(com.origincrow.authservice.exception.InvalidCredentialsException.class);
+    }
+
     private RegisterRequest buildRegisterRequest() {
         RegisterRequest request = new RegisterRequest();
         request.setNombre("Juan Cliente");
@@ -314,5 +326,20 @@ class AuthServiceImplTest {
         userRole.setFechaAsignacion(LocalDateTime.now());
         userRole.setEstado("ACTIVO");
         return userRole;
+    }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("Un token emitido antes de cambiar la clave o cerrar sesiones ya no es vigente")
+    void sesionVigenteSegunFecha() {
+        com.origincrow.authservice.entity.AppUser u = new com.origincrow.authservice.entity.AppUser();
+        u.setCorreo("ana@correo.com");
+        u.setSesionesDesde(java.time.LocalDateTime.now().minusMinutes(5));
+        org.mockito.Mockito.when(appUserRepository.findByCorreo("ana@correo.com")).thenReturn(java.util.Optional.of(u));
+        java.util.Date antes = java.util.Date.from(java.time.Instant.now().minusSeconds(600));
+        java.util.Date despues = new java.util.Date();
+        org.junit.jupiter.api.Assertions.assertFalse(authService.sesionVigente("ana@correo.com", antes));
+        org.junit.jupiter.api.Assertions.assertTrue(authService.sesionVigente("ana@correo.com", despues));
+        org.junit.jupiter.api.Assertions.assertFalse(authService.sesionVigente("ana@correo.com", null));
+        org.junit.jupiter.api.Assertions.assertFalse(authService.sesionVigente("nadie@correo.com", despues));
     }
 }

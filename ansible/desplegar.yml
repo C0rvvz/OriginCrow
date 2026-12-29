@@ -1,0 +1,103 @@
+---
+# Despliega Origin Crow en un servidor Ubuntu con Docker Compose y el túnel de Cloudflare.
+# Uso:
+#   ansible-playbook -i inventario.ini desplegar.yml --ask-vault-pass -e @group_vars/secretos.yml
+- name: Preparar el servidor y desplegar Origin Crow
+  hosts: origincrow
+  become: true
+  vars_files:
+    - group_vars/origincrow.yml
+
+  pre_tasks:
+    - name: Comprobar que llegó el .env cifrado
+      ansible.builtin.assert:
+        that:
+          - origin_env is defined
+          - "'CONFIG_PASSWORD=' in origin_env"
+          - "'APP_JWT_SECRET=' in origin_env"
+        fail_msg: "Falta origin_env (el .env) en group_vars/secretos.yml cifrado con ansible-vault"
+        quiet: true
+
+  tasks:
+    - name: Actualizar el sistema e instalar lo básico
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, git, ufw, fail2ban, unattended-upgrades]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Instalar Docker y el plugin de Compose
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2]
+        state: present
+
+    - name: Servicio de Docker encendido al arrancar
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Usuario sin privilegios para la plataforma
+      ansible.builtin.user:
+        name: "{{ origin_usuario }}"
+        groups: docker
+        append: true
+        shell: /bin/bash
+        create_home: true
+
+    - name: Cortafuegos - negar todo lo entrante salvo SSH (la tienda sale por el túnel)
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+
+    - name: Permitir SSH
+      community.general.ufw:
+        rule: limit
+        port: "22"
+        proto: tcp
+
+    - name: Parches de seguridad automáticos
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        mode: "0644"
+
+    - name: Descargar o actualizar el código
+      ansible.builtin.git:
+        repo: "{{ origin_repo }}"
+        dest: "{{ origin_dir }}"
+        version: "{{ origin_rama }}"
+        force: false
+      become: true
+      become_user: "{{ origin_usuario }}"
+      notify: Reconstruir y arrancar
+
+    - name: Escribir el .env (solo legible por el usuario de la plataforma)
+      ansible.builtin.copy:
+        dest: "{{ origin_dir }}/.env"
+        content: "{{ origin_env }}"
+        owner: "{{ origin_usuario }}"
+        group: "{{ origin_usuario }}"
+        mode: "0600"
+      no_log: true
+      notify: Reconstruir y arrancar
+
+    - name: Carpeta de archivos subidos
+      ansible.builtin.file:
+        path: "{{ origin_dir }}/archivos"
+        state: directory
+        owner: "10001"
+        group: "10001"
+        mode: "0750"
+
+  handlers:
+    - name: Reconstruir y arrancar
+      ansible.builtin.command:
+        cmd: "docker compose --profile {{ origin_perfil_tunel }} up -d --build"
+        chdir: "{{ origin_dir }}"
+      become: true
+      become_user: "{{ origin_usuario }}"
+      changed_when: true

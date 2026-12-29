@@ -33,6 +33,9 @@ class DesignServiceImplTest {
     @Mock
     private CollectionRepository collectionRepository;
 
+    @Mock
+    private com.origincrow.catalogservice.repository.ProductRepository productRepository;
+
     @InjectMocks
     private DesignServiceImpl designService;
 
@@ -130,6 +133,73 @@ class DesignServiceImplTest {
         assertThat(response.get(0).getCollectionId()).isEqualTo(1L);
 
         verify(designRepository).findByCollection_Id(1L);
+    }
+
+    @Test
+    @DisplayName("El estudio crea diseños en borrador con sus capas")
+    void createDesignFromStudioShouldKeepDraftAndData() {
+        DesignRequest request = buildRequest();
+        request.setEstado("BORRADOR");
+        request.setPrenda("oversize");
+        request.setDatos("{\"capas\":[]}");
+        when(collectionRepository.findById(1L)).thenReturn(Optional.of(buildCollection()));
+        when(designRepository.save(any(Design.class))).thenAnswer(i -> { Design d = i.getArgument(0); d.setId(5L); return d; });
+
+        DesignResponse response = designService.createDesign(request);
+
+        assertThat(response.getEstado()).isEqualTo("BORRADOR");
+        assertThat(response.getPrenda()).isEqualTo("oversize");
+        assertThat(response.getDatos()).contains("capas");
+        assertThat(response.getFechaActualizacion()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Borrador → revisión → aprobado; solo el administrador aprueba")
+    void changeStateShouldFollowTheFlow() {
+        Design design = buildDesign();
+        design.setEstado("BORRADOR");
+        when(designRepository.findById(1L)).thenReturn(Optional.of(design));
+        when(designRepository.save(any(Design.class))).thenAnswer(i -> i.getArgument(0));
+
+        assertThatThrownBy(() -> designService.changeState(1L, "APROBADO", "ADMINISTRADOR"))
+                .isInstanceOf(com.origincrow.catalogservice.exception.BusinessException.class);
+
+        assertThat(designService.changeState(1L, "EN_REVISION", "PRODUCCION").getEstado()).isEqualTo("EN_REVISION");
+
+        assertThatThrownBy(() -> designService.changeState(1L, "APROBADO", "PRODUCCION"))
+                .hasMessageContaining("Solo el administrador");
+
+        assertThat(designService.changeState(1L, "APROBADO", "ADMINISTRADOR").getEstado()).isEqualTo("APROBADO");
+    }
+
+    @Test
+    @DisplayName("Editar un diseño aprobado lo devuelve a borrador; si ya tiene productos no se edita")
+    void updateDesignShouldProtectDesignsInProducts() {
+        Design design = buildDesign();
+        design.setEstado("APROBADO");
+        when(designRepository.findById(1L)).thenReturn(Optional.of(design));
+        when(designRepository.save(any(Design.class))).thenAnswer(i -> i.getArgument(0));
+        when(productRepository.findByDesign_Id(1L)).thenReturn(List.of());
+
+        DesignRequest request = buildRequest();
+        request.setNombre("Cuervo v2");
+        DesignResponse response = designService.updateDesign(1L, request);
+        assertThat(response.getNombre()).isEqualTo("Cuervo v2");
+        assertThat(response.getEstado()).isEqualTo("BORRADOR");
+
+        design.setEstado("APROBADO");
+        when(productRepository.findByDesign_Id(1L)).thenReturn(List.of(new com.origincrow.catalogservice.entity.Product()));
+        assertThatThrownBy(() -> designService.updateDesign(1L, request)).hasMessageContaining("duplícalo");
+    }
+
+    @Test
+    @DisplayName("No se borra un diseño que tiene productos")
+    void deleteDesignShouldRefuseWhenItHasProducts() {
+        when(designRepository.findById(1L)).thenReturn(Optional.of(buildDesign()));
+        when(productRepository.findByDesign_Id(1L)).thenReturn(List.of(new com.origincrow.catalogservice.entity.Product()));
+
+        assertThatThrownBy(() -> designService.deleteDesign(1L)).hasMessageContaining("archívalo");
+        verify(designRepository, org.mockito.Mockito.never()).delete(any());
     }
 
     private DesignRequest buildRequest() {

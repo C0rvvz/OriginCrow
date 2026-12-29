@@ -2,6 +2,7 @@ package com.origincrow.catalogservice.service.impl;
 
 import com.origincrow.catalogservice.dto.ProductRequest;
 import com.origincrow.catalogservice.dto.ProductResponse;
+import com.origincrow.catalogservice.dto.ProductStoreUpdateRequest;
 import com.origincrow.catalogservice.entity.Collection;
 import com.origincrow.catalogservice.entity.Design;
 import com.origincrow.catalogservice.entity.Product;
@@ -247,6 +248,119 @@ class ProductServiceImplTest {
         assertThat(response.get(0).getLimiteUnidades()).isEqualTo(50);
 
         verify(productRepository).findByEstado("ACTIVO");
+    }
+
+    @Test
+    @DisplayName("Debe guardar los datos de la tienda (slug, descuento, sello y fotos)")
+    void createProductShouldSaveStoreData() {
+        ProductRequest request = buildRequest();
+        request.setSlug("camiseta-cuervo");
+        request.setPrecioAnterior(BigDecimal.valueOf(150000));
+        request.setSello("-20%");
+        request.setSelloTipo("rojo");
+        request.setMedia("{\"frente\":\"img/n/cuervo-frente.webp\"}");
+        request.setDestacado(true);
+        request.setOrden(3);
+
+        when(collectionRepository.findById(1L)).thenReturn(Optional.of(buildCollection()));
+        when(designRepository.findById(1L)).thenReturn(Optional.of(buildDesign()));
+        when(productRepository.existsBySlug("camiseta-cuervo")).thenReturn(false);
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductResponse response = productService.createProduct(request);
+
+        assertThat(response.getSlug()).isEqualTo("camiseta-cuervo");
+        assertThat(response.getPrecioAnterior()).isEqualByComparingTo(BigDecimal.valueOf(150000));
+        assertThat(response.getSello()).isEqualTo("-20%");
+        assertThat(response.getSelloTipo()).isEqualTo("rojo");
+        assertThat(response.getMedia()).contains("cuervo-frente");
+        assertThat(response.getDestacado()).isTrue();
+        assertThat(response.getOrden()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("No debe crear dos productos con el mismo slug")
+    void createProductShouldRejectDuplicatedSlug() {
+        ProductRequest request = buildRequest();
+        request.setSlug("camiseta-cuervo");
+
+        when(collectionRepository.findById(1L)).thenReturn(Optional.of(buildCollection()));
+        when(designRepository.findById(1L)).thenReturn(Optional.of(buildDesign()));
+        when(productRepository.existsBySlug("camiseta-cuervo")).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("slug");
+    }
+
+    @Test
+    @DisplayName("El precio anterior debe ser mayor que el precio actual")
+    void createProductShouldRejectFakeDiscount() {
+        ProductRequest request = buildRequest();
+        request.setPrecioAnterior(BigDecimal.valueOf(100000));
+
+        when(collectionRepository.findById(1L)).thenReturn(Optional.of(buildCollection()));
+        when(designRepository.findById(1L)).thenReturn(Optional.of(buildDesign()));
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("precio anterior");
+    }
+
+    @Test
+    @DisplayName("Debe buscar un producto por su slug")
+    void getProductBySlugShouldReturnProduct() {
+        Product product = buildProduct();
+        product.setSlug("camiseta-cuervo");
+        when(productRepository.findBySlug("camiseta-cuervo")).thenReturn(Optional.of(product));
+
+        ProductResponse response = productService.getProductBySlug("camiseta-cuervo");
+
+        assertThat(response.getSlug()).isEqualTo("camiseta-cuervo");
+        assertThat(response.getDestacado()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Un slug que no existe responde producto no encontrado")
+    void getProductBySlugShouldFailWhenMissing() {
+        when(productRepository.findBySlug("no-existe")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.getProductBySlug("no-existe"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("El administrador puede poner y quitar un descuento")
+    void updateStoreDataShouldChangeDiscount() {
+        Product product = buildProduct();
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductResponse conDescuento = productService.updateStoreData(1L, new ProductStoreUpdateRequest(
+                BigDecimal.valueOf(99000), BigDecimal.valueOf(120000), null, "-18%", "rojo", null, true, 1, null));
+
+        assertThat(conDescuento.getPrecio()).isEqualByComparingTo(BigDecimal.valueOf(99000));
+        assertThat(conDescuento.getPrecioAnterior()).isEqualByComparingTo(BigDecimal.valueOf(120000));
+        assertThat(conDescuento.getDestacado()).isTrue();
+
+        ProductResponse sinDescuento = productService.updateStoreData(1L, new ProductStoreUpdateRequest(
+                null, null, true, "", null, null, null, null, "INACTIVO"));
+
+        assertThat(sinDescuento.getPrecioAnterior()).isNull();
+        assertThat(sinDescuento.getSello()).isNull();
+        assertThat(sinDescuento.getEstado()).isEqualTo("INACTIVO");
+    }
+
+    @Test
+    @DisplayName("No debe dejar un precio anterior menor que el nuevo precio")
+    void updateStoreDataShouldRejectFakeDiscount() {
+        Product product = buildProduct();
+        product.setPrecioAnterior(BigDecimal.valueOf(150000));
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+
+        assertThatThrownBy(() -> productService.updateStoreData(1L, new ProductStoreUpdateRequest(
+                BigDecimal.valueOf(200000), null, null, null, null, null, null, null, null)))
+                .isInstanceOf(BusinessException.class);
     }
 
     private ProductRequest buildRequest() {

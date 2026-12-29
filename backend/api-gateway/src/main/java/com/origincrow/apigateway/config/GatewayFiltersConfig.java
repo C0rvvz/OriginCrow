@@ -2,6 +2,7 @@ package com.origincrow.apigateway.config;
 
 import com.origincrow.apigateway.security.AccessPolicy;
 import com.origincrow.apigateway.security.AuthValidationClient;
+import com.origincrow.apigateway.security.CloudflareAccessVerifier;
 import com.origincrow.apigateway.security.GatewayAuthFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -49,10 +50,14 @@ public class GatewayFiltersConfig {
     @Bean
     public FilterRegistrationBean<GatewayAuthFilter> gatewayAuthFilterRegistration(
             AccessPolicy accessPolicy,
-            AuthValidationClient authValidationClient
+            AuthValidationClient authValidationClient,
+            @Value("${app.zero-trust.team-domain:}") String dominioEquipo,
+            @Value("${app.zero-trust.aud:}") String audiencia,
+            @Value("${app.zero-trust.mismo-correo:true}") boolean mismoCorreo
     ) {
+        CloudflareAccessVerifier access = new CloudflareAccessVerifier(dominioEquipo, audiencia);
         FilterRegistrationBean<GatewayAuthFilter> registration =
-                new FilterRegistrationBean<>(new GatewayAuthFilter(accessPolicy, authValidationClient));
+                new FilterRegistrationBean<>(new GatewayAuthFilter(accessPolicy, authValidationClient, access, mismoCorreo));
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
         return registration;
     }

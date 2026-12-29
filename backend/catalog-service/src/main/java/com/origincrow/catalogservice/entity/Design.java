@@ -39,4 +39,17 @@ public class Design {
     @ManyToOne
     @JoinColumn(name = "collection_id", nullable = false)
     private Collection collection;
+
+    // ---------- Estudio de diseño (Parte 5) ----------
+
+    /** Prenda base del estudio: oversize, regular o crop. */
+    @Column(length = 20)
+    private String prenda;
+
+    /** Todo lo que el estudio necesita para reabrir el diseño (capas, tela, escena), en JSON. */
+    @Lob
+    private String datos;
+
+    @Column(name = "fecha_actualizacion")
+    private LocalDateTime fechaActualizacion;
 }

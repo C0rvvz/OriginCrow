@@ -38,11 +38,11 @@ public class CatalogClient {
             return product;
         } catch (RestClientResponseException exception) {
             if (exception.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
-                throw new ResourceNotFoundException("Producto no encontrado");
+                throw new ResourceNotFoundException("Producto no encontrado", exception);
             }
-            throw new ServiceUnavailableException(SERVICIO_NO_DISPONIBLE);
+            throw new ServiceUnavailableException(SERVICIO_NO_DISPONIBLE, exception);
         } catch (RestClientException exception) {
-            throw new ServiceUnavailableException(SERVICIO_NO_DISPONIBLE);
+            throw new ServiceUnavailableException(SERVICIO_NO_DISPONIBLE, exception);
         }
     }
 }

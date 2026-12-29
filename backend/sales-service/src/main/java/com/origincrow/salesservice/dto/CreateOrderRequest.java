@@ -33,6 +33,16 @@ public record CreateOrderRequest(
         String ciudad,
 
         @Size(max = 500, message = "Las notas pueden tener máximo 500 caracteres")
-        String notas
+        String notas,
+
+        /** Código de descuento opcional (ej. CROW10). */
+        @Size(max = 30, message = "El código de descuento no es válido")
+        String cupon
 ) {
+
+    /** Pedido sin cupón (compatibilidad con la Parte 3). */
+    public CreateOrderRequest(List<Long> garmentUnitIds, String nombreDestinatario, String telefono,
+                              String direccionEnvio, String ciudad, String notas) {
+        this(garmentUnitIds, nombreDestinatario, telefono, direccionEnvio, ciudad, notas, null);
+    }
 }

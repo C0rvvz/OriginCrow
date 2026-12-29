@@ -9,4 +9,8 @@ public class ServiceUnavailableException extends BusinessException {
     public ServiceUnavailableException(String message) {
         super(message);
     }
+
+    public ServiceUnavailableException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

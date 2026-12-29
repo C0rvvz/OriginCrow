@@ -1,5 +1,5 @@
 describe("Parte 3 - Compra online en modo sandbox (pedidos, reserva y pago)", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
   const timestamp = Date.now();
   const PRECIO = 150000;
 
@@ -130,25 +130,15 @@ describe("Parte 3 - Compra online en modo sandbox (pedidos, reserva y pago)", ()
       })
       .then((id) => {
         garmentB = id;
-        return cy.request({
-          method: "POST",
-          url: `${apiUrl}/api/auth/register`,
-          anonymous: true,
-          body: { nombre: "Cliente E2E", correo: `cliente.${timestamp}@origincrow.test`, password: "ClaveCliente2026!" }
-        });
+        return cy.registrarCliente({ nombre: "Cliente E2E", correo: `cliente.${timestamp}@origincrow.test`, password: "ClaveCliente2026!" });
       })
-      .then((response) => {
-        expect(response.body.rol).to.eq("CLIENTE");
-        clienteToken = response.body.token;
-        return cy.request({
-          method: "POST",
-          url: `${apiUrl}/api/auth/register`,
-          anonymous: true,
-          body: { nombre: "Otro Cliente", correo: `otro.${timestamp}@origincrow.test`, password: "ClaveOtro2026!" }
-        });
+      .then((sesion) => {
+        expect(sesion.rol).to.eq("CLIENTE");
+        clienteToken = sesion.token;
+        return cy.registrarCliente({ nombre: "Otro Cliente", correo: `otro.${timestamp}@origincrow.test`, password: "ClaveOtro2026!" });
       })
-      .then((response) => {
-        otroClienteToken = response.body.token;
+      .then((sesion) => {
+        otroClienteToken = sesion.token;
       });
   });
 
@@ -157,7 +147,10 @@ describe("Parte 3 - Compra online en modo sandbox (pedidos, reserva y pago)", ()
       .then((response) => {
         expect(response.status).to.eq(201);
         expect(response.body.estado).to.eq("PENDIENTE_PAGO");
-        expect(response.body.total).to.eq(PRECIO);
+        // Parte 4: por debajo de $250.000 se cobra el envío ($12.000)
+        expect(response.body.subtotal).to.eq(PRECIO);
+        expect(response.body.envio).to.eq(12000);
+        expect(response.body.total).to.eq(PRECIO + 12000);
         expect(response.body.items[0].estadoReserva).to.eq("RESERVADA");
         expect(response.body.items[0].nombreProducto).to.eq(`Hoodie Online ${timestamp}`);
         pedidoPagado = response.body.id;

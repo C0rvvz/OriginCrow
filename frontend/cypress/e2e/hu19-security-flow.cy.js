@@ -1,24 +1,18 @@
 describe("HU19 - Bloquear acceso no autorizado desde el API Gateway", () => {
-  const apiUrl = Cypress.env("apiUrl");
+  const apiUrl = Cypress.expose("apiUrl");
   const timestamp = Date.now();
   let clienteToken;
   let clienteId;
 
   before(() => {
-    cy.request({
-      method: "POST",
-      url: `${apiUrl}/api/auth/register`,
-      anonymous: true,
-      body: {
-        nombre: "Cliente Seguridad",
-        correo: `cliente.seguridad.${timestamp}@origincrow.com`,
-        password: "Password123",
-        ubicacion: "Medellín"
-      }
-    }).then((response) => {
-      expect(response.status).to.eq(200);
-      clienteToken = response.body.token;
-      clienteId = response.body.userId;
+    cy.registrarCliente({
+      nombre: "Cliente Seguridad",
+      correo: `cliente.seguridad.${timestamp}@origincrow.com`,
+      password: "Password123",
+      ubicacion: "Medellín"
+    }).then((sesion) => {
+      clienteToken = sesion.token;
+      clienteId = sesion.userId;
     });
   });
 

@@ -1,0 +1,156 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qr-service
+  namespace: origin-crow
+  labels:
+    app: qr-service
+    capa: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: qr-service
+  template:
+    metadata:
+      labels:
+        app: qr-service
+        capa: backend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: qr-service
+        image: ghcr.io/c0rvvz/origincrow-qr-service:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8084
+          name: http
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: nube
+        - name: CONFIG_SERVER_URL
+          value: http://config-service:8888
+        - name: CONFIG_USER
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_USER
+              optional: true
+        - name: CONFIG_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_PASSWORD
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:mysql://mysql:3306/origin_qr_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: MYSQL_USER
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: MYSQL_PASSWORD
+        - name: APP_PUBLIC_BASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: PUBLIC_BASE_URL
+              optional: true
+        - name: APP_QR_VERIFY_PATH
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: QR_VERIFY_PATH
+              optional: true
+        - name: CATALOG_SERVICE_URL
+          value: http://catalog-service:8082
+        - name: GARMENT_SERVICE_URL
+          value: http://garment-service:8083
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 320Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket: &id001
+            port: 8084
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket: *id001
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket: *id001
+          periodSeconds: 20
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: qr-service
+              topologyKey: kubernetes.io/hostname
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qr-service
+  namespace: origin-crow
+  labels:
+    app: qr-service
+    capa: backend
+spec:
+  type: ClusterIP
+  selector:
+    app: qr-service
+  ports:
+  - name: http
+    port: 8084
+    targetPort: 8084
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: qr-service
+  namespace: origin-crow
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: qr-service
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70

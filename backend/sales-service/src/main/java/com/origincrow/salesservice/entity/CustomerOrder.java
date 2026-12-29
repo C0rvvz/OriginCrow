@@ -41,6 +41,21 @@ public class CustomerOrder {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal total;
 
+    /** Suma de las prendas antes de descuento y envío. */
+    @Column(precision = 12, scale = 2)
+    private BigDecimal subtotal;
+
+    /** Descuento del cupón (0 si no hay cupón). */
+    @Column(precision = 12, scale = 2)
+    private BigDecimal descuento;
+
+    /** Valor del envío (0 si es gratis). */
+    @Column(precision = 12, scale = 2)
+    private BigDecimal envio;
+
+    @Column(length = 30)
+    private String cupon;
+
     @Column(name = "nombre_destinatario", nullable = false, length = 120)
     private String nombreDestinatario;
 

@@ -23,6 +23,9 @@ public interface QrTokenService {
 
     QrAuthenticityResponse getPublicAuthenticity(String token);
 
+    /** Igual que la ficha pública, pero deja el escaneo a nombre del cliente con sesión iniciada. */
+    QrAuthenticityResponse getAuthenticity(String token, Long customerId);
+
     byte[] generateQrImage(String token);
 
     /** Últimos 200 escaneos públicos, opcionalmente filtrados por resultado. */

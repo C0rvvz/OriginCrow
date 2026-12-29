@@ -1,0 +1,120 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garment-service
+  namespace: origin-crow
+  labels:
+    app: garment-service
+    capa: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: garment-service
+  template:
+    metadata:
+      labels:
+        app: garment-service
+        capa: backend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: garment-service
+        image: ghcr.io/c0rvvz/origincrow-garment-service:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8083
+          name: http
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: nube
+        - name: CONFIG_SERVER_URL
+          value: http://config-service:8888
+        - name: CONFIG_USER
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_USER
+              optional: true
+        - name: CONFIG_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_PASSWORD
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:mysql://mysql:3306/origin_garment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: MYSQL_USER
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: MYSQL_PASSWORD
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 320Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket: &id001
+            port: 8083
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket: *id001
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket: *id001
+          periodSeconds: 20
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: garment-service
+              topologyKey: kubernetes.io/hostname
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garment-service
+  namespace: origin-crow
+  labels:
+    app: garment-service
+    capa: backend
+spec:
+  type: ClusterIP
+  selector:
+    app: garment-service
+  ports:
+  - name: http
+    port: 8083
+    targetPort: 8083

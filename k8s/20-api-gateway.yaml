@@ -1,0 +1,169 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: origin-crow
+  labels:
+    app: api-gateway
+    capa: borde
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+        capa: borde
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: api-gateway
+        image: ghcr.io/c0rvvz/origincrow-api-gateway:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: nube
+        - name: CONFIG_SERVER_URL
+          value: http://config-service:8888
+        - name: CONFIG_USER
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_USER
+              optional: true
+        - name: CONFIG_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_PASSWORD
+        - name: AUTH_SERVICE_URL
+          value: http://auth-service:8081
+        - name: CATALOG_SERVICE_URL
+          value: http://catalog-service:8082
+        - name: GARMENT_SERVICE_URL
+          value: http://garment-service:8083
+        - name: QR_SERVICE_URL
+          value: http://qr-service:8084
+        - name: PRODUCTION_SERVICE_URL
+          value: http://production-service:8085
+        - name: INVENTORY_SERVICE_URL
+          value: http://inventory-service:8086
+        - name: SALES_SERVICE_URL
+          value: http://sales-service:8087
+        - name: REPORT_SERVICE_URL
+          value: http://report-service:8088
+        - name: CORS_ALLOWED_ORIGINS
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CORS_ALLOWED_ORIGINS
+              optional: true
+        - name: CF_ACCESS_TEAM_DOMAIN
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CF_ACCESS_TEAM_DOMAIN
+              optional: true
+        - name: CF_ACCESS_AUD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CF_ACCESS_AUD
+              optional: true
+        - name: CF_ACCESS_MISMO_CORREO
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CF_ACCESS_MISMO_CORREO
+              optional: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 320Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          httpGet: &id001
+            path: /actuator/health
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 20
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: api-gateway
+              topologyKey: kubernetes.io/hostname
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: origin-crow
+  labels:
+    app: api-gateway
+    capa: borde
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-gateway
+  namespace: origin-crow
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api-gateway
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70

@@ -1,0 +1,126 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: origin-crow
+  labels:
+    app: web
+    capa: web
+  annotations:
+    origincrow/nota: 'Imagen sin root: docker build --build-arg BASE=nginxinc/nginx-unprivileged:1.27-alpine --build-arg PUERTO=8080 -t ghcr.io/c0rvvz/origincrow-web:1.0.0-k8s frontend'
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+        capa: web
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        image: ghcr.io/c0rvvz/origincrow-web:1.0.0-k8s
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: NGINX_PUERTO
+          value: '8080'
+        - name: NGINX_RESOLVER
+          value: kube-dns.kube-system.svc.cluster.local
+        - name: GATEWAY_URL
+          value: http://api-gateway.origin-crow.svc.cluster.local:8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: '1'
+            memory: 256Mi
+        startupProbe:
+          httpGet: &id001
+            path: /salud
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 20
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: conf
+          mountPath: /etc/nginx/conf.d
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: web
+              topologyKey: kubernetes.io/hostname
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: conf
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: origin-crow
+  labels:
+    app: web
+    capa: web
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web
+  namespace: origin-crow
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70

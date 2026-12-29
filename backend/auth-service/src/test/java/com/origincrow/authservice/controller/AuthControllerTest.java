@@ -39,25 +39,42 @@ class AuthControllerTest {
     @MockitoBean
     private JwtService jwtService;
 
+    @MockitoBean
+    private com.origincrow.authservice.service.SocialAuthService socialAuthService;
+
+    @MockitoBean
+    private com.origincrow.authservice.service.PasswordService passwordService;
+
+    @MockitoBean
+    private com.origincrow.authservice.service.SeguridadService seguridadService;
+
+    @MockitoBean
+    private com.origincrow.authservice.service.CaptchaService captchaService;
+
+    @MockitoBean
+    private com.origincrow.authservice.service.VerificacionCorreoService verificacionService;
+
     @Test
     @DisplayName("POST /api/auth/register debe registrar usuario")
     void registerShouldReturnAuthResponse() throws Exception {
         RegisterRequest request = buildRegisterRequest();
 
-        when(authService.register(any(RegisterRequest.class)))
-                .thenReturn(buildResponse());
+        com.origincrow.authservice.entity.AppUser creado = new com.origincrow.authservice.entity.AppUser();
+        creado.setId(1L);
+        creado.setCorreo("cliente@origincrow.com");
+        when(authService.register(any(RegisterRequest.class))).thenReturn(creado);
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").value("jwt-token-test"))
-                .andExpect(jsonPath("$.userId").value(1))
-                .andExpect(jsonPath("$.nombre").value("Juan Cliente"))
-                .andExpect(jsonPath("$.correo").value("cliente@origincrow.com"))
-                .andExpect(jsonPath("$.rol").value("CLIENTE"));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").doesNotExist())
+                .andExpect(jsonPath("$.verificacion").value("PENDIENTE"))
+                .andExpect(jsonPath("$.correo").value("cliente@origincrow.com"));
 
         Mockito.verify(authService).register(any(RegisterRequest.class));
+        Mockito.verify(verificacionService).enviar(creado);
+        Mockito.verify(captchaService).validar(any(), any());
     }
 
     @Test
@@ -79,6 +96,22 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.rol").value("CLIENTE"));
 
         Mockito.verify(authService).login(any(LoginRequest.class));
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/register rechaza contraseñas de menos de 8 caracteres")
+    void registerShouldRejectShortPassword() throws Exception {
+        RegisterRequest request = buildRegisterRequest();
+        request.setPassword("corta1");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/register")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(new com.fasterxml.jackson.databind.ObjectMapper()
+                                .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
+                                .writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verify(authService, Mockito.never()).register(any(RegisterRequest.class));
     }
 
     private RegisterRequest buildRegisterRequest() {
@@ -116,6 +149,7 @@ class AuthControllerTest {
         when(jwtService.extractRol("token-ok")).thenReturn("CLIENTE");
         when(jwtService.extractUserId("token-ok")).thenReturn(7L);
         when(authService.isUserActive("cliente@origincrow.com")).thenReturn(true);
+        when(authService.sesionVigente(org.mockito.ArgumentMatchers.eq("cliente@origincrow.com"), org.mockito.ArgumentMatchers.any())).thenReturn(true);
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/auth/validate")
                         .header("Authorization", "Bearer token-ok"))

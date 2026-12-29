@@ -1,0 +1,303 @@
+<div id="carga"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></symbol>
+  <symbol id="i-mover" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></symbol>
+  <symbol id="i-rotar" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 3v5h-5"/></symbol>
+  <symbol id="i-escalar" viewBox="0 0 24 24"><rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/></symbol>
+  <symbol id="i-texto" viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></symbol>
+  <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+  <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></symbol>
+  <symbol id="i-rehacer" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></symbol>
+  <symbol id="i-guardar" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></symbol>
+  <symbol id="i-camara" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-mundo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-prenda" viewBox="0 0 24 24"><path d="M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.7-2 3-4 3S8.5 4.7 8 3z"/></symbol>
+  <symbol id="i-material" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 9a5 5 0 016-2" /></symbol>
+  <symbol id="i-capas" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-arte" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 18l6-5 4 3 3-2 5 4"/></symbol>
+  <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></symbol>
+  <symbol id="i-solido" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor" stroke="none" opacity=".75"/></symbol>
+  <symbol id="i-matvista" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor" stroke="none" opacity=".75"/></symbol>
+  <symbol id="i-rendervista" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="9.5" r="2.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-rejilla" viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+  <symbol id="i-ojo" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/></symbol>
+  <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M6 4v16M19 4L9 12l10 8z"/></symbol>
+  <symbol id="i-fin" viewBox="0 0 24 24"><path d="M18 4v16M5 4l10 8-10 8z"/></symbol>
+  <symbol id="i-persp" viewBox="0 0 24 24"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/></symbol>
+  <symbol id="i-exportar" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-ajustar" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-luz" viewBox="0 0 24 24"><circle cx="12" cy="10" r="5"/><path d="M10 18h4M10 21h4"/></symbol>
+  <symbol id="i-blender" viewBox="0 0 24 24"><circle cx="14" cy="13" r="6"/><circle cx="14" cy="13" r="2.4"/><path d="M8.5 9.5L3 6M10 7.5L7 3.5"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="barra-sup">
+    <button class="ico menu-movil oculto" id="btn-menu-m" aria-label="Menú" data-menu="m-movil"><svg class="i"><use href="#i-menu"/></svg></button>
+    <a class="logo" href="/admin" data-panel title="Volver al panel" aria-label="Origin Crow, volver al panel"><img class="ave" src="/img/cuervo-negro.webp" alt="" width="30" height="33"><img class="letras solo-escritorio" src="/img/letras-nuevo.webp" alt="" width="132" height="15"></a>
+    <span class="marca-estudio solo-escritorio">Estudio</span>
+    <nav class="menus oculto" aria-label="Menús">
+      <button class="menu-btn" data-menu="m-archivo">Archivo</button>
+      <button class="menu-btn" data-menu="m-editar">Editar</button>
+      <button class="menu-btn" data-menu="m-agregar">Agregar</button>
+      <button class="menu-btn" data-menu="m-render">Render</button>
+    </nav>
+    <div class="espacios oculto" role="tablist" aria-label="Espacios de trabajo">
+      <button class="espacio" data-ws="layout" aria-current="page">Layout</button>
+      <button class="espacio" data-ws="uv">Estampado UV</button>
+      <button class="espacio" data-ws="render">Render</button>
+    </div>
+    <div class="der">
+      <input class="nombre" id="nombre" value="Diseño sin título" aria-label="Nombre del diseño" maxlength="60">
+      <select class="sel oculto" id="prenda" aria-label="Tipo de prenda">
+        <option value="oversize">Camiseta oversize</option>
+        <option value="regular">Camiseta regular</option>
+        <option value="crop">Crop top</option>
+      </select>
+      <select class="sel solo-escritorio" id="coleccion" aria-label="Colección"></select>
+      <span class="chip-estado" id="chip-estado" data-e="BORRADOR">BORRADOR</span>
+      <button class="ico" id="deshacer" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"><svg class="i"><use href="#i-deshacer"/></svg></button>
+      <button class="ico" id="rehacer" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer"><svg class="i"><use href="#i-rehacer"/></svg></button>
+      <button class="ico oculto" id="btn-render-m" title="Foto de la prenda (F12)" aria-label="Tomar foto de la prenda"><svg class="i"><use href="#i-camara"/></svg></button>
+      <button class="btn oro" id="btn-guardar" title="Guardar (Ctrl+S)"><svg class="i"><use href="#i-guardar"/></svg><span class="solo-escritorio">Guardar</span></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ ESTUDIO ============ -->
+    <section class="vista activa panel-cerrado" id="v-estudio" data-ws="layout" aria-label="Estudio de diseño">
+      <nav class="pestanas riel" role="tablist" aria-label="Pasos del diseño">
+            <button role="tab" data-tab="arte" aria-selected="true" title="Diseños y plantillas" aria-label="Diseño"><svg class="i"><use href="#i-arte"/></svg><span>Diseño</span></button>
+            <button role="tab" data-tab="capas" aria-selected="false" title="Capas" aria-label="Capas"><svg class="i"><use href="#i-capas"/></svg><span>Capas</span></button>
+            <button role="tab" data-tab="prenda" aria-selected="false" title="Prenda" aria-label="Prenda"><svg class="i"><use href="#i-prenda"/></svg><span>Prenda</span></button>
+            <button role="tab" data-tab="tela" aria-selected="false" title="Color y tejido" aria-label="Tela"><svg class="i"><use href="#i-material"/></svg><span>Tela</span></button>
+            <button role="tab" data-tab="escena" aria-selected="false" title="Fondo y luz" aria-label="Luz"><svg class="i"><use href="#i-mundo"/></svg><span>Luz</span></button>
+            <button role="tab" data-tab="render" aria-selected="false" title="Foto y descargas" aria-label="Exportar"><svg class="i"><use href="#i-camara"/></svg><span>Exportar</span></button>
+            <button role="tab" class="solo-movil" data-tab="outliner" aria-selected="false" title="Outliner" aria-label="Outliner"><svg class="i"><use href="#i-lista"/></svg><span>Escena</span></button>
+          </nav>
+      <div class="col-izq">
+        <div class="area">
+          <div class="area-cab">
+            <span class="tit solo-escritorio"><svg class="i"><use href="#i-persp"/></svg>Vista 3D</span>
+            <span class="grupo" role="group" aria-label="Vistas">
+              <button class="pildora" data-cam="frente" aria-pressed="true">Frente</button>
+              <button class="pildora" data-cam="espalda">Espalda</button>
+              <button class="pildora" data-cam="tres">3/4</button>
+              <button class="pildora" data-cam="manga">Manga</button>
+            </span>
+            <span class="esp"></span>
+            <button class="ico" id="sobreponer" aria-pressed="false" title="Cuadrícula y ejes" aria-label="Cuadrícula y ejes"><svg class="i"><use href="#i-rejilla"/></svg></button>
+            <span class="grupo" role="group" aria-label="Sombreado del visor">
+              <button class="ico" data-sombreado="solido" title="Sólido" aria-label="Sombreado sólido" aria-pressed="false"><svg class="i"><use href="#i-solido"/></svg></button>
+              <button class="ico" data-sombreado="material" title="Vista de material" aria-label="Vista de material" aria-pressed="true"><svg class="i"><use href="#i-matvista"/></svg></button>
+              <button class="ico" data-sombreado="render" title="Vista de render" aria-label="Vista de render" aria-pressed="false"><svg class="i"><use href="#i-rendervista"/></svg></button>
+            </span>
+          </div>
+          <div class="visor" id="visor" data-sombreado="material">
+            <div class="esqueleto"><div></div></div>
+            <div class="herramientas" role="toolbar" aria-label="Herramientas">
+              <button data-tool="seleccionar" aria-pressed="true" title="Seleccionar y girar la vista (W)" aria-label="Seleccionar"><svg class="i"><use href="#i-cursor"/></svg></button>
+              <button data-tool="mover" aria-pressed="false" title="Mover la capa sobre la prenda (G)" aria-label="Mover"><svg class="i"><use href="#i-mover"/></svg></button>
+              <button data-tool="rotar" aria-pressed="false" title="Rotar la capa (R)" aria-label="Rotar"><svg class="i"><use href="#i-rotar"/></svg></button>
+              <button data-tool="escalar" aria-pressed="false" title="Escalar la capa (S)" aria-label="Escalar"><svg class="i"><use href="#i-escalar"/></svg></button>
+              <button class="oculto" id="tool-texto" title="Agregar texto (T)" aria-label="Agregar texto"><svg class="i"><use href="#i-texto"/></svg></button>
+              <button class="oculto" id="tool-subir" title="Subir arte" aria-label="Subir arte"><svg class="i"><use href="#i-subir"/></svg></button>
+            </div>
+            <div class="info-visor" id="info-visor"><b>Perspectiva de usuario</b><br><span id="info-sel">(1) Camiseta</span></div>
+            <div class="gizmo">
+              <canvas id="gizmo" width="168" height="168" aria-label="Orientación: toca un eje para alinear la vista"></canvas>
+              <button class="ico" id="orto" aria-pressed="false" title="Perspectiva / ortográfica (5)" aria-label="Alternar perspectiva y ortográfica"><svg class="i"><use href="#i-persp"/></svg></button>
+            </div>
+            <div class="pista" id="pista">Arrastra para girar · toca la prenda para elegir una capa</div>
+          </div>
+        </div>
+
+          <div class="cuerpo panel-flotante" id="panel">
+            <button class="cerrar-panel" id="cerrar-panel" aria-label="Cerrar panel"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <section data-sec="arte" class="activa">
+              <div class="panel-cab"><svg class="i"><use href="#i-arte"/></svg>Elige un diseño</div>
+              <p class="destino">Se agrega a: <b id="destino">Delantero</b></p>
+              <div class="rejilla-arte" id="rejilla-arte"></div>
+              <div class="fila-btn oculto"><button class="btn" id="add-texto"><svg class="i"><use href="#i-texto"/></svg>Texto</button></div>
+              <div class="panel-cab"><svg class="i"><use href="#i-prenda"/></svg>Plantillas</div>
+              <div class="plantillas" id="plantillas"></div>
+              <p class="nota">Los ornamentos son originales de Origin Crow. Puedes subir tu arte en PNG (fondo transparente), JPG o SVG.</p>
+            </section>
+            <section data-sec="capas">
+              <div class="panel-cab"><svg class="i"><use href="#i-capas"/></svg><span id="titulo-capas">Capas · Delantero</span></div>
+              <div class="capas" id="lista-capas"></div>
+              <div class="inspector" id="inspector"></div>
+            </section>
+            <section data-sec="prenda">
+              <div class="panel-cab"><svg class="i"><use href="#i-prenda"/></svg>Prenda</div>
+              <label class="campo ancho"><span>Tipo</span><select class="sel" id="prenda2" aria-label="Tipo de prenda"><option value="oversize">Camiseta oversize</option><option value="regular">Camiseta regular</option><option value="crop">Crop top</option></select></label>
+              <label class="campo"><span>Caída de tela</span><input type="range" id="arrugas" min="80" max="120" value="100"><output id="o-arrugas">100%</output></label>
+              <label class="campo ancho"><span>Costuras</span><span class="segmento" id="costuras"><button data-v="1" aria-pressed="true">Visibles</button><button data-v="0" aria-pressed="false">Ocultas</button></span></label>
+              <p class="nota" id="nota-sim">La caída imita algodón con tela sobrante y ruedo y puños más firmes. 0% muestra el patrón sin simular.</p>
+              <div class="panel-cab oculto"><svg class="i"><use href="#i-lista"/></svg>Estadísticas</div>
+              <p class="nota oculto" id="estadisticas"></p>
+            </section>
+            <section data-sec="tela">
+              <div class="panel-cab"><svg class="i"><use href="#i-material"/></svg>Color de la tela</div>
+              <div class="muestras" id="muestras"></div>
+              <div class="panel-cab"><svg class="i"><use href="#i-material"/></svg>Superficie</div>
+              <label class="campo ancho"><span>Tejido</span><select class="sel" id="tejido">
+                <option value="jersey">Jersey peinado 240 g</option>
+                <option value="pesado">Heavyweight 300 g</option>
+                <option value="lavado">Lavado ácido</option>
+                <option value="felpa">French terry</option>
+              </select></label>
+              <p class="nota">El tejido cambia el relieve y la textura. Cada capa elige su acabado (tinta, foil o bordado) en la pestaña Capas.</p>
+            </section>
+            <section data-sec="escena">
+              <div class="panel-cab"><svg class="i"><use href="#i-mundo"/></svg>Fondo</div>
+              <label class="campo ancho"><span>Fondo</span><span class="segmento" id="fondo"><button data-v="negro" aria-pressed="false">Negro</button><button data-v="estudio" aria-pressed="true">Estudio</button><button data-v="ventana" aria-pressed="false">Ventana</button><button data-v="papel" aria-pressed="false">Papel</button><button data-v="concreto" aria-pressed="false">Concreto</button></span></label>
+              <div class="panel-cab"><svg class="i"><use href="#i-luz"/></svg>Luz</div>
+              <label class="campo"><span>Dirección</span><input type="range" id="luz-dir" min="-180" max="180" value="-35"><output id="o-luz-dir">-35°</output></label>
+              <label class="campo"><span>Intensidad</span><input type="range" id="luz-int" min="20" max="200" value="100"><output id="o-luz-int">100%</output></label>
+              <label class="campo"><span>Suavidad</span><input type="range" id="luz-suave" min="0" max="100" value="60"><output id="o-luz-suave">60%</output></label>
+              <label class="campo"><span>Brillo foil</span><input type="range" id="foil" min="0" max="200" value="100"><output id="o-foil">100%</output></label>
+              <p class="nota">El sinfín, las sombras y la suavidad se ven en la vista de render y en el render final.</p>
+            </section>
+            <section data-sec="render">
+              <div class="panel-cab"><svg class="i"><use href="#i-camara"/></svg>Foto de la prenda</div>
+              <label class="campo ancho"><span>Resolución</span><select class="sel" id="r-res"><option value="1080x1350">1080 × 1350 (Instagram)</option><option value="1600x2000" selected>1600 × 2000</option><option value="2000x2000">2000 × 2000</option><option value="1920x1080">1920 × 1080</option></select></label>
+              <label class="campo oculto"><span>Muestras</span><input type="range" id="r-muestras" min="4" max="64" value="24"><output id="o-r-muestras">24</output></label>
+              <label class="campo ancho"><span>Cámara</span><select class="sel" id="r-cam"><option value="actual">Vista actual</option><option value="frente">Frente</option><option value="espalda">Espalda</option><option value="tres">3/4</option><option value="manga">Manga</option></select></label>
+              <div class="fila-btn"><button class="btn azul" id="btn-render"><svg class="i"><use href="#i-camara"/></svg>Tomar foto (F12)</button></div>
+              <div class="panel-cab"><svg class="i"><use href="#i-blender"/></svg>Prenda 3D</div>
+              <p class="nota" style="margin-top:0">Descarga la prenda en .glb con el estampado y la caída de tela, para abrirla en otros programas 3D.</p>
+              <div class="fila-btn"><button class="btn" id="btn-glb"><svg class="i"><use href="#i-blender"/></svg>Descargar prenda 3D</button></div>
+              <div class="panel-cab"><svg class="i"><use href="#i-exportar"/></svg>Otras exportaciones</div>
+              <div class="fila-btn"><button class="btn" data-abrir-exp>Mockup, lámina, impresión y ficha</button></div>
+            </section>
+            <section data-sec="outliner"><div class="panel-cab"><svg class="i"><use href="#i-lista"/></svg>Outliner</div><div class="outliner" id="outliner-m" role="tree" aria-label="Escena"></div></section>
+          </div>
+
+        <div class="linea-tiempo" aria-label="Línea de tiempo: giro de 360°">
+          <button class="ico" id="lt-inicio" aria-label="Ir al inicio"><svg class="i"><use href="#i-inicio"/></svg></button>
+          <button class="ico" id="lt-play" aria-label="Reproducir giro" aria-pressed="false"><svg class="i" id="lt-play-i"><use href="#i-play"/></svg></button>
+          <button class="ico" id="lt-fin" aria-label="Ir al final"><svg class="i"><use href="#i-fin"/></svg></button>
+          <input type="range" id="lt-cuadro" min="1" max="120" value="1" aria-label="Cuadro">
+          <output id="lt-num">1</output><small>Girar 360°</small>
+        </div>
+      </div>
+
+      <div class="col-der">
+        <div class="acciones">
+          <button class="btn oscuro" id="acc-subir"><svg class="i"><use href="#i-subir"/></svg>Subir diseño</button>
+          <button class="btn claro" id="acc-texto"><svg class="i"><use href="#i-texto"/></svg>Texto</button>
+          <span class="esp"></span>
+          <button class="btn claro" data-menu="m-movil"><svg class="i"><use href="#i-menu"/></svg>Más</button>
+        </div>
+        <div class="area uv">
+          <div class="area-cab">
+            <span class="tit solo-escritorio"><svg class="i"><use href="#i-rejilla"/></svg>Patrón</span>
+            <span id="chips-piezas" class="grupo" role="group" aria-label="Piezas del patrón"></span>
+            <span class="esp"></span>
+            <button class="ico" id="mesa-todas" title="Ver todas las piezas (Inicio)" aria-label="Ver todas las piezas"><svg class="i"><use href="#i-ajustar"/></svg></button>
+          </div>
+          <div class="mesa" id="mesa"><canvas id="lienzo-mesa" aria-label="Editor UV: arrastra, escala y gira las capas sobre las piezas"></canvas></div>
+        </div>
+        </div>
+        <div class="oculto">        <div class="area ol">
+          <div class="area-cab"><span class="tit"><svg class="i"><use href="#i-lista"/></svg>Outliner</span></div>
+          <div class="outliner" id="outliner" role="tree" aria-label="Escena"></div>
+        </div></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="estado-bar" id="estado-bar"><span id="st-obj">Camiseta</span><span id="st-geo"></span><span id="st-capas"></span><span class="der">Origin Crow · Estudio 2.0</span></footer>
+  <nav class="nav-movil" aria-label="Secciones">
+    <button data-vista="estudio" aria-current="page"><svg class="i"><use href="#i-prenda"/></svg>Estudio</button>
+    <button data-vista="biblioteca"><svg class="i"><use href="#i-capas"/></svg>Diseños</button>
+    <button data-vista="produccion"><svg class="i"><use href="#i-lista"/></svg>Producción</button>
+  </nav>
+</div>
+
+<!-- Menús -->
+<div class="menu" id="m-archivo" role="menu">
+  <button data-acc="nuevo">Nuevo diseño</button>
+  <button data-acc="guardar">Guardar<kbd>Ctrl S</kbd></button>
+  <button data-acc="subir">Importar imagen…</button>
+  <hr>
+  <button data-acc="glb">Descargar prenda 3D (.glb)</button>
+  <button data-acc="exportar">Exportar mockup, lámina, impresión…</button>
+  <hr>
+  <button data-acc="biblioteca">Abrir diseños guardados</button>
+  <button data-acc="panel">Volver al panel</button>
+</div>
+<div class="menu" id="m-editar" role="menu">
+  <button data-acc="deshacer">Deshacer<kbd>Ctrl Z</kbd></button>
+  <button data-acc="rehacer">Rehacer<kbd>Ctrl ⇧ Z</kbd></button>
+  <hr>
+  <button data-acc="duplicar">Duplicar capa<kbd>Ctrl D</kbd></button>
+  <button data-acc="borrar">Eliminar capa<kbd>Supr</kbd></button>
+  <button data-acc="centrar">Centrar capa</button>
+</div>
+<div class="menu" id="m-agregar" role="menu">
+  <button data-acc="texto">Texto<kbd>T</kbd></button>
+  <button data-acc="add:pechera">Pechera barroca</button>
+  <button data-acc="add:banda">Banda barroca</button>
+  <button data-acc="add:medallon">Medallón</button>
+  <button data-acc="add:damasco">Patrón damasco</button>
+  <button data-acc="add:logo">Logo dorado</button>
+  <button data-acc="subir">Imagen propia…</button>
+</div>
+<div class="menu" id="m-render" role="menu">
+  <button data-acc="render">Renderizar imagen<kbd>F12</kbd></button>
+  <button data-acc="lamina">Lámina de presentación</button>
+  <hr>
+  <button data-acc="vista-render">Vista de render en el visor<kbd>Z</kbd></button>
+  <button data-acc="giro">Reproducir giro 360°<kbd>Espacio</kbd></button>
+</div>
+<div class="menu" id="m-movil" role="menu">
+  <button data-acc="nuevo">Nuevo diseño</button>
+  <button data-acc="biblioteca">Abrir diseños guardados</button>
+  <button data-acc="produccion">Ir a producción</button>
+  <hr>
+  <button data-acc="panel">Volver al panel</button>
+</div>
+
+<!-- Ventana de render -->
+<div class="ventana-render" id="ventana-render" role="dialog" aria-modal="true" aria-labelledby="t-vr">
+  <div class="vr-caja">
+    <div class="vr-cab"><svg class="i"><use href="#i-camara"/></svg><span id="t-vr">Foto de la prenda</span><span class="esp"></span><button class="ico" id="vr-cerrar" aria-label="Cerrar render">✕</button></div>
+    <div class="vr-lienzo"><canvas id="vr-canvas"></canvas></div>
+    <div class="vr-pie"><span id="vr-txt">Preparando…</span><span class="vr-barra"><i id="vr-prog"></i></span><span class="esp"></span><button class="btn" id="vr-detener">Detener</button><button class="btn azul" id="vr-guardar" disabled>Guardar imagen</button></div>
+  </div>
+</div>
+
+<!-- Exportar -->
+<div class="velo" id="velo-exportar" role="dialog" aria-modal="true" aria-labelledby="t-exp">
+  <div class="hoja">
+    <h2 id="t-exp">Exportar</h2>
+    <p>Para aprobar con el cliente o mandar al taller.</p>
+    <div class="opciones-exp">
+      <button class="opcion" data-exp="mockup"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg><span><b>Mockup</b><small>La vista actual en alta resolución (PNG)</small></span></button>
+      <button class="opcion" data-exp="lamina"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg><span><b>Lámina de presentación</b><small>Frente, espalda, 3/4 y manga en una sola imagen</small></span></button>
+      <button class="opcion" data-exp="piezas"><svg viewBox="0 0 24 24"><path d="M6 3l-3 4 3 2v12h12V9l3-2-3-4"/><path d="M9 13h6M9 17h6" stroke-dasharray="2 2"/></svg><span><b>Archivos de impresión</b><small>Arte de cada pieza sin la tela, fondo transparente, 150 ppp</small></span></button>
+      <button class="opcion" data-exp="glb"><svg viewBox="0 0 24 24"><circle cx="14" cy="13" r="6"/><circle cx="14" cy="13" r="2.4"/><path d="M8.5 9.5L3 6M10 7.5L7 3.5"/></svg><span><b>Prenda 3D</b><small>.glb con estampado y caída de tela, en un ZIP con instrucciones</small></span></button>
+      <button class="opcion" data-exp="ficha"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg><span><b>Ficha técnica</b><small>Capas, posiciones, acabados y tela (JSON para la plataforma)</small></span></button>
+    </div>
+    <div class="previa" id="previa"><img alt="Vista previa de la exportación" id="previa-img"><div class="fila-btn"><small id="previa-txt"></small><span style="display:flex;gap:6px;flex-wrap:wrap" id="previa-btns"></span></div></div>
+    <div class="pie-hoja"><button class="btn" data-cerrar>Cerrar</button></div>
+  </div>
+</div>
+
+<!-- Confirmar -->
+<div class="velo" id="velo-confirmar" role="alertdialog" aria-modal="true" aria-labelledby="t-conf">
+  <div class="hoja" style="width:min(400px,100%)">
+    <h2 id="t-conf">¿Seguro?</h2>
+    <p id="conf-txt"></p>
+    <div class="pie-hoja"><button class="btn" data-cerrar>Cancelar</button><button class="btn azul" id="conf-ok">Continuar</button></div>
+  </div>
+</div>
+
+<div id="aviso" role="status" aria-live="polite"><span id="aviso-txt"></span><button id="aviso-btn" hidden></button></div>
+<input type="file" id="archivo" accept="image/png,image/jpeg,image/webp,image/svg+xml">

@@ -23,9 +23,10 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/social/**", "/api/auth/password/forgot", "/api/auth/password/reset",
+                                "/api/auth/email/verify", "/api/auth/email/resend", "/api/auth/email/change").permitAll()
                         .requestMatchers("/api/auth/admin-test").hasRole("ADMINISTRADOR")
-                        .requestMatchers("/api/auth/users/**").hasRole("ADMINISTRADOR")
+                        .requestMatchers("/api/auth/users/**", "/api/auth/security/**").hasRole("ADMINISTRADOR")
                         .requestMatchers("/api/auth/me").authenticated()
                         .anyRequest().authenticated()
                 )

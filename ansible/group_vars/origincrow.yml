@@ -1,0 +1,12 @@
+---
+# Variables del despliegue de Origin Crow (no secretas).
+origin_repo: "https://github.com/C0rvvz/OriginCrow.git"
+origin_rama: "main"
+origin_dir: "/opt/origincrow"
+origin_usuario: "origincrow"
+# Perfil de docker compose para el túnel con dominio propio (usa TUNNEL_TOKEN del .env)
+origin_perfil_tunel: "tunel"
+# Los secretos (el .env completo) van cifrados con ansible-vault en secretos.yml:
+#   ansible-vault create group_vars/secretos.yml   ->  origin_env: |
+#                                                         MYSQL_ROOT_PASSWORD=...
+#                                                         (todo el contenido de tu .env)

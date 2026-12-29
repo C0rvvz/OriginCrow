@@ -91,6 +91,10 @@ public class JwtService {
         return revokedTokenRepository.existsByTokenHash(hashToken(token));
     }
 
+    public Date extractIssuedAt(String token) {
+        return extractAllClaims(token).getIssuedAt();
+    }
+
     public Date extractExpiration(String token) {
         return extractAllClaims(token).getExpiration();
     }
@@ -122,21 +126,8 @@ public class JwtService {
     private String hashToken(String token) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
-
-            StringBuilder hexString = new StringBuilder();
-
-            for (byte value : hash) {
-                String hex = Integer.toHexString(0xff & value);
-
-                if (hex.length() == 1) {
-                    hexString.append('0');
-                }
-
-                hexString.append(hex);
-            }
-
-            return hexString.toString();
+            // mismo resultado que antes (hex en minúscula con ceros a la izquierda)
+            return java.util.HexFormat.of().formatHex(digest.digest(token.getBytes(StandardCharsets.UTF_8)));
 
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("No se pudo generar hash del token", exception);

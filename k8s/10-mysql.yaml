@@ -1,0 +1,172 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-init
+  namespace: origin-crow
+data:
+  init.sh: '#!/bin/bash
+
+    # Se ejecuta solo la primera vez que se crea el volumen de MySQL.
+
+    # Crea una base de datos por microservicio y le da permisos al usuario de la aplicación (MYSQL_USER del .env).
+
+    set -e
+
+
+    mysql -u root -p"$MYSQL_ROOT_PASSWORD" <<SQL
+
+    CREATE DATABASE IF NOT EXISTS origin_auth_db;
+
+    CREATE DATABASE IF NOT EXISTS origin_catalog_db;
+
+    CREATE DATABASE IF NOT EXISTS origin_garment_db;
+
+    CREATE DATABASE IF NOT EXISTS origin_qr_db;
+
+    CREATE DATABASE IF NOT EXISTS origin_production_db;
+
+    CREATE DATABASE IF NOT EXISTS origin_inventory_db;
+
+    CREATE DATABASE IF NOT EXISTS origin_sales_db;
+
+
+    GRANT ALL PRIVILEGES ON origin_auth_db.* TO ''${MYSQL_USER}''@''%'';
+
+    GRANT ALL PRIVILEGES ON origin_catalog_db.* TO ''${MYSQL_USER}''@''%'';
+
+    GRANT ALL PRIVILEGES ON origin_garment_db.* TO ''${MYSQL_USER}''@''%'';
+
+    GRANT ALL PRIVILEGES ON origin_qr_db.* TO ''${MYSQL_USER}''@''%'';
+
+    GRANT ALL PRIVILEGES ON origin_production_db.* TO ''${MYSQL_USER}''@''%'';
+
+    GRANT ALL PRIVILEGES ON origin_inventory_db.* TO ''${MYSQL_USER}''@''%'';
+
+    GRANT ALL PRIVILEGES ON origin_sales_db.* TO ''${MYSQL_USER}''@''%'';
+
+
+    FLUSH PRIVILEGES;
+
+    SQL
+
+    '
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: origin-crow
+  labels:
+    app: mysql
+    capa: datos
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+        capa: datos
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: mysql
+        image: mysql:8.0
+        ports:
+        - containerPort: 3306
+          name: mysql
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: MYSQL_ROOT_PASSWORD
+        - name: MYSQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: MYSQL_USER
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: MYSQL_PASSWORD
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD"
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 3306
+          periodSeconds: 20
+        volumeMounts:
+        - name: datos
+          mountPath: /var/lib/mysql
+        - name: init
+          mountPath: /docker-entrypoint-initdb.d
+          readOnly: true
+        - name: run
+          mountPath: /var/run/mysqld
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: init
+        configMap:
+          name: mysql-init
+          defaultMode: 365
+      - name: run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: datos
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: origin-crow
+  labels:
+    app: mysql
+    capa: datos
+spec:
+  clusterIP: None
+  selector:
+    app: mysql
+  ports:
+  - name: mysql
+    port: 3306

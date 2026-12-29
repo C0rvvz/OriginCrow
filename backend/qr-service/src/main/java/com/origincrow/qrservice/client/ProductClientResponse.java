@@ -15,6 +15,8 @@ public record ProductClientResponse(
         String collectionNombre,
         Long designId,
         String designNombre,
-        Integer limiteUnidades
+        Integer limiteUnidades,
+        String slug,
+        String media
 ) {
 }

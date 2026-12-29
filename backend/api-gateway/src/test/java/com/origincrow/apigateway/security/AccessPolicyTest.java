@@ -145,4 +145,87 @@ class AccessPolicyTest {
         assertThat(decide(HttpMethod.GET, "/api/qr-scans", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
         assertThat(decide(HttpMethod.GET, "/api/qr-tokens/3/scans", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
     }
+
+    @Test
+    @DisplayName("Parte 4: el stock es público y mis prendas son solo del cliente con sesión")
+    void storeStockIsPublicAndMyGarmentsNeedCustomer() {
+        assertThat(decide(HttpMethod.GET, "/api/public/stock", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/public/stock/product/4", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/public/qr/abc/owner", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(policy.findRule(HttpMethod.POST, "/api/public/stock")).isEmpty();
+
+        assertThat(decide(HttpMethod.GET, "/api/my-garments", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.POST, "/api/my-garments", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/my-garments/scans", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/my-garments/verify/abc", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/my-garments", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(policy.findRule(HttpMethod.DELETE, "/api/my-garments/3")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("El administrador puede editar precios y fotos de un producto; un cliente no")
+    void productPatchIsAdminOnly() {
+        assertThat(decide(HttpMethod.PATCH, "/api/products/3", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.PATCH, "/api/products/3", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/products/slug/hoodie-rojo", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+    }
+
+    @Test
+    @DisplayName("Parte 5: los diseños solo los ve el personal; producción los guarda y las imágenes son públicas")
+    void designsAndFilesPermissions() {
+        assertThat(decide(HttpMethod.GET, "/api/designs", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.GET, "/api/designs/3", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/designs/3", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.PUT, "/api/designs/3", PRODUCCION)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.PATCH, "/api/designs/3/estado", PRODUCCION)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.DELETE, "/api/designs/3", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+
+        assertThat(decide(HttpMethod.GET, "/api/files/abc.png", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/files", PRODUCCION)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/files", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.POST, "/api/files", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(policy.findRule(HttpMethod.DELETE, "/api/files/abc.png")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Recuperar contraseña y entrar con Google/Facebook son públicos; cambiarla exige sesión")
+    void rutasDeContrasena() {
+        assertThat(decide(HttpMethod.POST, "/api/auth/password/forgot", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/auth/password/reset", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.GET, "/api/auth/social/config", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/auth/social/google", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/auth/password/change", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.POST, "/api/auth/password/change", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+    }
+
+    @Test
+    @DisplayName("Confirmar, reenviar y corregir el correo se hacen sin sesión (la cuenta aún no puede entrar)")
+    void rutasDeVerificacionDeCorreo() {
+        assertThat(decide(HttpMethod.POST, "/api/auth/email/verify", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/auth/email/resend", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/auth/email/change", null)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(policy.findRule(HttpMethod.GET, "/api/auth/email/verify")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("El perfil (datos, direcciones, eliminar cuenta) pide sesión, sea quien sea")
+    void perfilPideSesion() {
+        assertThat(decide(HttpMethod.GET, "/api/auth/perfil", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.POST, "/api/auth/perfil/eliminar", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.DELETE, "/api/auth/perfil/direcciones/3", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.GET, "/api/auth/perfil", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.PUT, "/api/auth/perfil", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/auth/perfil/sesiones/cerrar", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+    }
+
+    @Test
+    @DisplayName("El registro de seguridad y el cierre de sesiones son solo del administrador")
+    void seguridadSoloAdmin() {
+        assertThat(decide(HttpMethod.GET, "/api/auth/security/events", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.GET, "/api/auth/security/events", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/auth/security/events", PRODUCCION)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.GET, "/api/auth/security/events", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/auth/users/9/cerrar-sesiones", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.POST, "/api/auth/users/9/cerrar-sesiones", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
+    }
 }

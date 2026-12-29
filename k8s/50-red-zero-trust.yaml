@@ -1,0 +1,118 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: denegar-todo
+  namespace: origin-crow
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web-solo-desde-tunel
+  namespace: origin-crow
+spec:
+  podSelector:
+    matchLabels:
+      app: web
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: cloudflared
+    ports:
+    - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-solo-desde-web
+  namespace: origin-crow
+spec:
+  podSelector:
+    matchLabels:
+      app: api-gateway
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: web
+    ports:
+    - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-desde-gateway-y-entre-si
+  namespace: origin-crow
+spec:
+  podSelector:
+    matchLabels:
+      capa: backend
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          capa: borde
+    - podSelector:
+        matchLabels:
+          capa: backend
+    ports:
+    - port: 8081
+    - port: 8082
+    - port: 8083
+    - port: 8084
+    - port: 8085
+    - port: 8086
+    - port: 8087
+    - port: 8088
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: config-solo-microservicios
+  namespace: origin-crow
+spec:
+  podSelector:
+    matchLabels:
+      capa: config
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          capa: backend
+    - podSelector:
+        matchLabels:
+          capa: borde
+    ports:
+    - port: 8888
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-solo-backend
+  namespace: origin-crow
+spec:
+  podSelector:
+    matchLabels:
+      capa: datos
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          capa: backend
+    ports:
+    - port: 3306

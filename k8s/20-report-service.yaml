@@ -1,0 +1,120 @@
+# Generado a partir de docker-compose.yml (Origin Crow). Ver k8s/LEEME.md
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-service
+  namespace: origin-crow
+  labels:
+    app: report-service
+    capa: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: report-service
+  template:
+    metadata:
+      labels:
+        app: report-service
+        capa: backend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: report-service
+        image: ghcr.io/c0rvvz/origincrow-report-service:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8088
+          name: http
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: nube
+        - name: CONFIG_SERVER_URL
+          value: http://config-service:8888
+        - name: CONFIG_USER
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_USER
+              optional: true
+        - name: CONFIG_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: origin-secretos
+              key: CONFIG_PASSWORD
+        - name: SALES_SERVICE_URL
+          value: http://sales-service:8087
+        - name: INVENTORY_SERVICE_URL
+          value: http://inventory-service:8086
+        - name: PRODUCTION_SERVICE_URL
+          value: http://production-service:8085
+        - name: QR_SERVICE_URL
+          value: http://qr-service:8084
+        - name: GARMENT_SERVICE_URL
+          value: http://garment-service:8083
+        - name: AUTH_SERVICE_URL
+          value: http://auth-service:8081
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 320Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket: &id001
+            port: 8088
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket: *id001
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket: *id001
+          periodSeconds: 20
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: report-service
+              topologyKey: kubernetes.io/hostname
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: report-service
+  namespace: origin-crow
+  labels:
+    app: report-service
+    capa: backend
+spec:
+  type: ClusterIP
+  selector:
+    app: report-service
+  ports:
+  - name: http
+    port: 8088
+    targetPort: 8088

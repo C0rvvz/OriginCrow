@@ -85,6 +85,17 @@ public class OrderServiceImpl implements OrderService {
         Long customerId = requireCustomer(requester);
         List<Long> garmentIds = request.garmentUnitIds();
 
+        // El cupón se valida antes de reservar, para no apartar prendas con un código falso.
+        String cupon = blankToNull(request.cupon());
+        Integer porcentaje = null;
+        if (cupon != null) {
+            cupon = cupon.trim().toUpperCase(java.util.Locale.ROOT);
+            porcentaje = properties.couponPercent(cupon);
+            if (porcentaje == null) {
+                throw new BusinessException("El código " + cupon + " no existe o ya venció");
+            }
+        }
+
         if (new HashSet<>(garmentIds).size() != garmentIds.size()) {
             throw new BusinessException("Una prenda aparece repetida en el pedido");
         }
@@ -120,7 +131,7 @@ public class OrderServiceImpl implements OrderService {
             throw exception;
         }
 
-        order.setTotal(sumItems(order));
+        applyTotals(order, cupon, porcentaje);
 
         try {
             return mapToResponse(orderRepository.save(order));
@@ -251,6 +262,11 @@ public class OrderServiceImpl implements OrderService {
             throw new ResourceNotFoundException("Pedido no encontrado");
         }
 
+        if (!properties.sandboxPayments()) {
+            throw new BusinessException("Los pagos en línea todavía no están activos. Tus prendas siguen apartadas: "
+                    + "escríbenos para terminar la compra.");
+        }
+
         String metodo = normalize(request.metodoPago());
         String resultado = normalize(request.simularResultado());
 
@@ -345,6 +361,43 @@ public class OrderServiceImpl implements OrderService {
         }
 
         return mapToResponse(load(id));
+    }
+
+    static final String CLIENTE_ELIMINADO = "Cliente eliminado";
+    static final String DATO_ELIMINADO = "Dato eliminado por solicitud del titular";
+
+    @Override
+    public int anonymizeCustomer(Long customerId) {
+
+        if (customerId == null) {
+            throw new BusinessException("Falta el cliente");
+        }
+
+        List<CustomerOrder> pedidos = orderRepository.findByCustomerIdOrderByFechaCreacionDesc(customerId);
+
+        boolean enCamino = pedidos.stream().anyMatch(o -> PAGADO.equals(o.getEstado()) || ENVIADO.equals(o.getEstado()));
+        if (enCamino) {
+            throw new BusinessException("Tienes pedidos pagados que aún no recibes. Podrás eliminar tu cuenta cuando lleguen.");
+        }
+
+        for (CustomerOrder o : pedidos) {
+            if (PENDIENTE_PAGO.equals(o.getEstado())) {
+                cancelIfPending(o.getId(), "Cancelado: el cliente eliminó su cuenta");
+            }
+        }
+
+        LocalDateTime ahora = now();
+        for (CustomerOrder o : orderRepository.findByCustomerIdOrderByFechaCreacionDesc(customerId)) {
+            o.setNombreDestinatario(CLIENTE_ELIMINADO);
+            o.setTelefono("-");
+            o.setDireccionEnvio(DATO_ELIMINADO);
+            o.setNotas(null);
+            o.setFechaActualizacion(ahora);
+            orderRepository.save(o);
+        }
+
+        log.info("Datos de contacto eliminados de {} pedidos del cliente {}", pedidos.size(), customerId);
+        return pedidos.size();
     }
 
     /**
@@ -580,6 +633,23 @@ public class OrderServiceImpl implements OrderService {
         return LocalDateTime.now(clock);
     }
 
+    /** total = subtotal - descuento del cupón + envío (gratis desde el mínimo configurado). */
+    private void applyTotals(CustomerOrder order, String cupon, Integer porcentaje) {
+        BigDecimal subtotal = sumItems(order);
+        BigDecimal descuento = porcentaje == null ? BigDecimal.ZERO
+                : subtotal.multiply(BigDecimal.valueOf(porcentaje))
+                        .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.HALF_UP);
+        BigDecimal envio = subtotal.compareTo(BigDecimal.valueOf(properties.freeShippingFrom())) >= 0
+                ? BigDecimal.ZERO
+                : BigDecimal.valueOf(properties.shippingCost());
+
+        order.setSubtotal(subtotal);
+        order.setDescuento(descuento);
+        order.setEnvio(envio);
+        order.setCupon(porcentaje == null ? null : cupon);
+        order.setTotal(subtotal.subtract(descuento).add(envio));
+    }
+
     private static BigDecimal sumItems(CustomerOrder order) {
         return order.getItems().stream()
                 .map(OrderItem::getPrecioUnitario)
@@ -633,7 +703,14 @@ public class OrderServiceImpl implements OrderService {
                 order.getFechaPago(),
                 order.getFechaEnvio(),
                 order.getFechaEntrega(),
-                items
+                items,
+                order.getSubtotal() == null ? order.getTotal() : order.getSubtotal(),
+                order.getDescuento() == null ? java.math.BigDecimal.ZERO : order.getDescuento(),
+                order.getEnvio() == null ? java.math.BigDecimal.ZERO : order.getEnvio(),
+                order.getCupon(),
+                PENDIENTE_PAGO.equals(order.getEstado()) && order.getFechaExpiracion() != null
+                        ? Math.max(0, java.time.Duration.between(now(), order.getFechaExpiracion()).getSeconds())
+                        : null
         );
     }
 }

@@ -47,22 +47,45 @@ public class AccessPolicy {
             // ---------- Autenticación ----------
             AccessRule.publicAccess("/api/auth/register", POST),
             AccessRule.publicAccess("/api/auth/login", POST),
+            AccessRule.publicAccess("/api/auth/social/config", GET),
+            AccessRule.publicAccess("/api/auth/social/google", POST),
+            AccessRule.publicAccess("/api/auth/social/facebook", POST),
+            AccessRule.publicAccess("/api/auth/password/forgot", POST),
+            AccessRule.publicAccess("/api/auth/password/reset", POST),
+            AccessRule.publicAccess("/api/auth/email/verify", POST),
+            AccessRule.publicAccess("/api/auth/email/resend", POST),
+            AccessRule.publicAccess("/api/auth/email/change", POST),
+            AccessRule.authenticated("/api/auth/password/change", POST),
             AccessRule.authenticated("/api/auth/logout", POST),
             AccessRule.authenticated("/api/auth/me", GET),
+            AccessRule.authenticated("/api/auth/perfil/**"),
             AccessRule.authenticated("/api/auth/validate", GET),
             AccessRule.roles("/api/auth/users/**", ADMIN),
+            AccessRule.roles("/api/auth/security/**", ADMIN, GET),
             AccessRule.roles("/api/auth/admin-test", ADMIN, GET),
 
             // ---------- Catálogo: lectura pública, escritura solo administrador ----------
             AccessRule.publicAccess("/api/collections/**", GET),
-            AccessRule.publicAccess("/api/designs/**", GET),
+            // Los diseños incluyen borradores del estudio: solo los ve el personal (Parte 5)
+            AccessRule.roles("/api/designs/**", STAFF, GET),
             AccessRule.publicAccess("/api/products/**", GET),
             AccessRule.roles("/api/collections/**", ADMIN, POST, PUT, PATCH, DELETE),
-            AccessRule.roles("/api/designs/**", ADMIN, POST, PUT, PATCH, DELETE),
+            AccessRule.roles("/api/designs/**", ADMIN_PRODUCCION, POST, PUT, PATCH, DELETE),
+
+            // ---------- Imágenes del estudio (Parte 5) ----------
+            AccessRule.publicAccess("/api/files/{nombre}", GET),
+            AccessRule.roles("/api/files", ADMIN_PRODUCCION, POST),
             AccessRule.roles("/api/products/**", ADMIN, POST, PUT, PATCH, DELETE),
 
             // ---------- Ficha pública del QR (HU7, HU20) ----------
             AccessRule.publicAccess("/api/public/qr/**", GET),
+
+            // ---------- Tienda online: stock público y mis prendas (Parte 4) ----------
+            // El stock solo muestra cuántas quedan por talla; no expone lotes ni ubicaciones.
+            AccessRule.publicAccess("/api/public/stock/**", GET),
+            AccessRule.roles("/api/my-garments", CLIENTES, GET, POST),
+            AccessRule.roles("/api/my-garments/scans", CLIENTES, GET),
+            AccessRule.roles("/api/my-garments/verify/{token}", CLIENTES, GET),
 
             // ---------- Prendas individuales ----------
             // El cambio manual de estado es solo para correcciones del administrador;
