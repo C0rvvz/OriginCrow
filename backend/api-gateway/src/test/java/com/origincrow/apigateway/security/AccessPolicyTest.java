@@ -132,6 +132,8 @@ class AccessPolicyTest {
         // seguimiento del envío y aviso de "no me llegó"
         assertThat(decide(HttpMethod.POST, "/api/orders/4/tracking", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
         assertThat(decide(HttpMethod.POST, "/api/orders/4/tracking", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/shipping", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/shipping", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
         assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
         assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
         assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);

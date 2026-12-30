@@ -153,7 +153,7 @@ class OrderControllerTest {
 
     private static OrderResponse order(String estado) {
         return new OrderResponse(5L, 10L, estado, new BigDecimal("120000"), "Juan", "300", "Calle 1", "Medellín",
-                null, null, null, null, null, LocalDateTime.now(), LocalDateTime.now().plusMinutes(30),
+                null, null, null, null, null, null, LocalDateTime.now(), LocalDateTime.now().plusMinutes(30),
                 null, null, null,
                 List.of(new com.origincrow.salesservice.dto.OrderItemResponse(1L, 101L, 7L, "Camiseta", "M",
                         "Negro", 1, new BigDecimal("120000"), "RESERVADA")),

@@ -9,7 +9,7 @@ const cadaTanto = (f, ms) => { const id = window.setInterval(f, ms); _limpieza.p
 {
 /* ---------------- Datos de muestra (en el proyecto vienen del API: /api/products y disponibilidad) ---------------- */
 // cuando cambian las fotos se sube esta versión, así el navegador no muestra las viejas guardadas
-const V_IMG = '20261229e';
+const V_IMG = '20261229g';
 const IMG = n => (n.startsWith('/') || n.startsWith('data:') || /^https?:\/\//.test(n) ? n : `/img/${n}.webp?v=${V_IMG}`);
 const F = n => ['n/' + n + '-frente', 'n/' + n + '-espalda'];
 const T = { S: 3, M: 5, L: 4, XL: 2 };
@@ -560,11 +560,11 @@ $('formQr').addEventListener('submit', e => {
       if (pr) cabezaFicha = cabezaFicha.replace('/img/n/duelo-espalda.webp', IMG(pr.fotos[0]));
       f.innerHTML = `${cabezaFicha}<div class="estado"><i></i> AUTÉNTICA</div><h3>${esc(d.productoNombre)}</h3><dl><dt>Pieza</dt><dd>N.º ${esc(String(d.numeroEdicion).padStart(2, '0'))}${d.productoLimiteUnidades ? ' de ' + esc(d.productoLimiteUnidades) : ''}</dd><dt>Colección</dt><dd>${esc(d.coleccionNombre)}</dd><dt>Talla</dt><dd>${esc(d.talla)}</dd><dt>Escaneos</dt><dd>${esc(d.cantidadEscaneos)}</dd></dl><button class="btn claro vincular" data-ficha="${esc(d.token)}">VER FICHA COMPLETA</button>`;
     } else if (r.estado === 'INACTIVO') {
-      f.className = 'ficha mal'; f.innerHTML = `${qrSvg}<div class="estado"><i></i> QR INACTIVO</div><h3>Este código fue desactivado</h3><p style="color:#cfc7be;margin:0">Si compraste esta prenda, escríbenos con una foto de la etiqueta.</p>`;
+      f.className = 'ficha mal'; f.innerHTML = `${qrSvg}<div class="estado"><i></i> QR INACTIVO</div><h3>Este código fue desactivado</h3><p style="color:#cbcbc8;margin:0">Si compraste esta prenda, escríbenos con una foto de la etiqueta.</p>`;
     } else if (r.estado === 'NO_ENCONTRADO') {
-      f.className = 'ficha mal'; f.innerHTML = `${qrSvg}<div class="estado"><i></i> NO ENCONTRADA</div><h3>No reconocemos este código</h3><p style="color:#cfc7be;margin:0">Puede ser una copia. Queda registrado para que Origin Crow lo revise. Si compraste esta prenda, escríbenos con una foto de la etiqueta.</p>`;
+      f.className = 'ficha mal'; f.innerHTML = `${qrSvg}<div class="estado"><i></i> NO ENCONTRADA</div><h3>No reconocemos este código</h3><p style="color:#cbcbc8;margin:0">Puede ser una copia. Queda registrado para que Origin Crow lo revise. Si compraste esta prenda, escríbenos con una foto de la etiqueta.</p>`;
     } else {
-      f.className = 'ficha mal'; f.innerHTML = `${qrSvg}<div class="estado"><i></i> SIN CONEXIÓN</div><h3>No pudimos consultar el código</h3><p style="color:#cfc7be;margin:0">Revisa tu conexión e inténtalo de nuevo en un momento.</p>`;
+      f.className = 'ficha mal'; f.innerHTML = `${qrSvg}<div class="estado"><i></i> SIN CONEXIÓN</div><h3>No pudimos consultar el código</h3><p style="color:#cbcbc8;margin:0">Revisa tu conexión e inténtalo de nuevo en un momento.</p>`;
     }
   });
 });
@@ -575,8 +575,8 @@ $('ficha').addEventListener('click', e => {
 /* ---------------- Suscripción ---------------- */
 $('formSus').addEventListener('submit', e => {
   e.preventDefault(); const c = $('correoSus').value.trim(), m = $('msjSus');
-  if (!/^[^\s@]{1,64}@[^\s@.]{1,63}(\.[^\s@.]{1,63})+$/.test(c)) { m.style.color = '#f0a3b0'; m.textContent = 'Escribe un correo válido, por ejemplo tu@correo.com'; $('correoSus').focus(); return; }
-  if (!$('aceptoSus').checked) { m.style.color = '#f0a3b0'; m.textContent = 'Para enviarte el cupón necesitamos que aceptes la política de datos.'; return; }
+  if (!/^[^\s@]{1,64}@[^\s@.]{1,63}(\.[^\s@.]{1,63})+$/.test(c)) { m.style.color = '#c8f03c'; m.textContent = 'Escribe un correo válido, por ejemplo tu@correo.com'; $('correoSus').focus(); return; }
+  if (!$('aceptoSus').checked) { m.style.color = '#c8f03c'; m.textContent = 'Para enviarte el cupón necesitamos que aceptes la política de datos.'; return; }
   m.style.color = 'var(--lima)'; m.textContent = 'Listo. Tu cupón del 10% es CROW10: úsalo en la bolsa. Guárdalo, te sirve en tu primera compra.'; e.target.reset();
 });
 
@@ -753,13 +753,13 @@ const verProducto = p => conCarga((p.colores ? [fotoColor(p), atrasColor(p)] : p
 
 /* ---------------- El drop: slider 3D infinito con física de resorte ---------------- */
 (() => {
-  const SL = [ // [id, frente, espalda, palabra, fondo, acento]
-    ['hoodie-azul', 'hoodie-azul-frente', 'hoodie-azul-espalda', 'COBALTO', '#dfe4ee', '#1f4fb0'],
-    ['racing', 'racing-frente', 'racing-espalda', 'RACING', '#f0e9df', '#c0392b'],
-    ['buzo-japon', 'buzo-japon-frente', 'buzo-japon-espalda', 'ASIA', '#e2e0da', '#3a3934'],
-    ['japon', 'japon-frente', 'japon-espalda', 'JAPÓN', '#dde2ea', '#22336e'],
-    ['duelo', 'duelo-frente', 'duelo-espalda', 'DUELO', '#ebe2da', '#26231f'],
-    ['kawaii', 'kawaii-frente', 'kawaii-espalda', 'CUERVO', '#e6e2ec', '#5c4c7e']
+  const SL = [ // [id, frente, espalda, palabra, fondo, acento] (fondo gris neutro: la paleta es lima, negro y blanco)
+    ['hoodie-azul', 'hoodie-azul-frente', 'hoodie-azul-espalda', 'COBALTO', '#efefed', '#1f4fb0'],
+    ['racing', 'racing-frente', 'racing-espalda', 'RACING', '#efefed', '#c0392b'],
+    ['buzo-japon', 'buzo-japon-frente', 'buzo-japon-espalda', 'ASIA', '#efefed', '#3a3934'],
+    ['japon', 'japon-frente', 'japon-espalda', 'JAPÓN', '#efefed', '#22336e'],
+    ['duelo', 'duelo-frente', 'duelo-espalda', 'DUELO', '#efefed', '#26231f'],
+    ['kawaii', 'kawaii-frente', 'kawaii-espalda', 'CUERVO', '#efefed', '#5c4c7e']
   ];
   const TELA = { Buzos: 'Felpa perchada pesada<br>380 g · 100% algodón', Camisetas: 'Algodón peinado<br>220 g · fit oversize', Chaquetas: 'Nylon con forro de malla<br>cremallera metálica' };
   for (let k = SL.length - 1; k >= 0; k--) if (!porId(SL[k][0])) SL.splice(k, 1);
@@ -796,7 +796,7 @@ const verProducto = p => conCarga((p.colores ? [fotoColor(p), atrasColor(p)] : p
     pal.classList.add('cambia'); setTimeout(() => { pal.textContent = palabra; pal.classList.remove('cambia'); }, 150);
     sec.style.setProperty('--acento', ac);
     $('dropCat').textContent = `${p.cat} · oversize`; $('dropNombre').textContent = p.nombre;
-    $('dropPrecio').innerHTML = p.antes ? `<s style="color:#8d8782;font-weight:500;margin-right:8px">${pesos(p.antes)}</s><span style="color:var(--rojo)">${pesos(p.precio)}</span>` : pesos(p.precio);
+    $('dropPrecio').innerHTML = p.antes ? `<s style="color:#8b8b88;font-weight:500;margin-right:8px">${pesos(p.antes)}</s><span style="color:var(--negro);font-weight:800">${pesos(p.precio)}</span>` : pesos(p.precio);
     $('dropColor').textContent = color; $('dropTela').innerHTML = TELA[p.cat] || '';
     $('dropTallas').innerHTML = Object.entries(p.tallas).map(([t, n]) => `<button data-dtalla="${t}" ${n ? '' : 'disabled'} aria-pressed="false" aria-label="Talla ${t}${n ? '' : ', agotada'}">${t}</button>`).join('');
     $('dropPuntos').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
@@ -1052,7 +1052,7 @@ function abrirProducto(p) {
     <div class="pdp-iconos"><div><i><svg viewBox="0 0 24 24"><path d="M12 21v-7M7 9a5 5 0 1 1 10 0 4 4 0 0 1-2 7H9a4 4 0 0 1-2-7z"/></svg></i><span>${p.cat === 'Headwear' ? 'Algodón lavado' : 'Algodón premium'}</span></div><div><i><svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z"/></svg></i><span>${p.cat === 'Headwear' ? 'Bordado' : 'Fit oversize'}</span></div><div><i>QR</i><span>Prenda verificable</span></div></div>`;
   $('pdpFija').innerHTML = `<img src="${IMG(fotoColor(p))}" alt=""><div><b>${p.nombre}</b><span>${precioHtml(p)} <span id="pdpFijaTalla">${pdpTalla ? '· ' + pdpTalla : ''}</span></span></div><button class="pdp-btn negro" data-pbarra>AGREGAR AL CARRITO</button>`;
   $('pdpBarra').innerHTML = `<span class="precio">${pesos(p.precio)}</span><button class="pdp-btn negro" data-pbarra>AGREGAR AL CARRITO</button>`;
-  $('pdpCompleta').innerHTML = comp.map(x => { const ds = x.antes ? Math.round((1 - x.precio / x.antes) * 100) : 0; return `<button data-potro="${x.id}"><div class="f">${ds ? `<span style="background:#c8344a">${ds}% OFF</span>` : NUEVO.includes(x.id) ? '<span>NUEVO</span>' : ''}<img src="${IMG(LOOK_DE[x.id] || fotoColor(x))}" alt="" loading="lazy">${atrasColor(x) ? `<img class="at" src="${IMG(atrasColor(x))}" alt="" loading="lazy">` : ''}</div><b>${x.nombre}</b><small>${precioHtml(x)}</small></button>`; }).join('');
+  $('pdpCompleta').innerHTML = comp.map(x => { const ds = x.antes ? Math.round((1 - x.precio / x.antes) * 100) : 0; return `<button data-potro="${x.id}"><div class="f">${ds ? `<span style="background:var(--lima);color:var(--negro)">${ds}% OFF</span>` : NUEVO.includes(x.id) ? '<span>NUEVO</span>' : ''}<img src="${IMG(LOOK_DE[x.id] || fotoColor(x))}" alt="" loading="lazy">${atrasColor(x) ? `<img class="at" src="${IMG(atrasColor(x))}" alt="" loading="lazy">` : ''}</div><b>${x.nombre}</b><small>${precioHtml(x)}</small></button>`; }).join('');
   const d = $('pdp'); d.scrollTop = 0;
   pdpObs && pdpObs.disconnect(); pdpObs = new IntersectionObserver(([e]) => $('pdpFija').classList.toggle('ver', !e.isIntersecting && e.boundingClientRect.top < 0), { root: d, rootMargin: '-60px 0px 0px 0px' }); pdpObs.observe($('pdpAgregar'));
   if (!pdpAbierta) { pdpAbierta = true; d.classList.add('abierta'); d.setAttribute('aria-hidden', 'false'); document.body.classList.add('pdp-abierta'); try { history.pushState({ ...(history.state || {}), pdp: p.id }, '', '#prenda-' + p.id); } catch (e) {} }
@@ -1070,7 +1070,7 @@ function abrirLook(i) {
     .map(([f, t]) => `<figure class="pdp-foto"><img src="${IMG(f)}" alt="${t.toLowerCase()}"><figcaption>${t}</figcaption></figure>`).join('');
   $('pdpInfo').innerHTML = `
     <div class="pdp-franja"><b>TOTAL LOOK |</b> Todas las piezas en un solo clic<img src="/img/cuervo-blanco.webp" alt=""></div>
-    <div class="pdp-cab"><small>${piezas.length} piezas</small><h1 id="pdpNombre">${l.nombre.replace(/^Look \d+ · /, 'Total look ')}</h1><div class="precio">${pesos(total)}</div><p style="margin:8px 0 0;color:#55504d;font-size:14.5px">${l.desc}</p></div>
+    <div class="pdp-cab"><small>${piezas.length} piezas</small><h1 id="pdpNombre">${l.nombre.replace(/^Look \d+ · /, 'Total look ')}</h1><div class="precio">${pesos(total)}</div><p style="margin:8px 0 0;color:#565654;font-size:14.5px">${l.desc}</p></div>
     <div class="pdp-cuerpo">
       ${piezas.map((x, k) => { const t = Object.entries(x.p.tallas); return `<div class="look-pieza"><img src="${IMG(fotoDe(x))}" alt=""><div><p class="pdp-etq">${x.p.nombre}${x.c != null ? ` <span>· ${x.p.colores[x.c][2]}</span>` : ''} <span>(talla) <b id="lt${k}">${lookTallas[k] || ''}</b></span></p>
         <div class="pdp-tallas"><div class="grupo" role="group" aria-label="Talla de ${x.p.nombre}">${t.map(([tt, n]) => `<button data-ltalla="${k}|${tt}" ${n ? '' : 'disabled'} aria-pressed="${lookTallas[k] === tt}" aria-label="Talla ${tt}${n ? '' : ', agotada'}">${tt}</button>`).join('')}</div></div></div></div>`; }).join('')}

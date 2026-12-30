@@ -126,6 +126,7 @@ public class AccessPolicy {
             AccessRule.roles("/api/orders/{id}/status", ADMIN_TIENDA, PATCH),
             // seguimiento del envío (lo marca el equipo) y aviso de "no me llegó" (lo hace el cliente; lo cierra el equipo)
             AccessRule.roles("/api/orders/{id}/tracking", ADMIN_TIENDA, POST),
+            AccessRule.roles("/api/orders/{id}/shipping", ADMIN_TIENDA, POST),
             AccessRule.roles("/api/orders/{id}/not-received/resolve", ADMIN_TIENDA, POST),
             AccessRule.roles("/api/orders/{id}/not-received", CLIENTES, POST),
             AccessRule.roles("/api/orders/{id}", PEDIDOS, GET),

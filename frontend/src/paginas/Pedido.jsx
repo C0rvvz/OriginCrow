@@ -6,6 +6,7 @@ import apiClient, { mensajeDeError } from "../api/apiClient";
 import { fotoDe, productosPorId } from "../api/tienda";
 import { ESTADOS_PEDIDO, METODOS_PAGO, fechaCorta, fechaHora, pesos, refPedido, tituloPedido } from "../lib/formato";
 import { PasoRobot, useCaptchaActivo } from "../componentes/Captcha";
+import { transportadora } from "../lib/transportadoras";
 
 function Cuenta({ segundos, alTerminar }) {
   const [quedan, setQuedan] = useState(segundos);
@@ -248,6 +249,51 @@ const PASOS_ENVIO = [
   ["fechaEnReparto", "Salió a reparto: llega hoy"],
 ];
 
+/** Transportadora y número de guía, con enlace a la página oficial de rastreo de la empresa. */
+function Rastreo({ pedido }) {
+  const t = transportadora(pedido.transportadora);
+  const [copiada, setCopiada] = useState(false);
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(pedido.numeroGuia); setCopiada(true); setTimeout(() => setCopiada(false), 2200); } catch { /* sin portapapeles: la guía queda visible */ }
+  };
+  if (t?.sinGuia) {
+    return (
+      <section className="rastreo">
+        <div className="rs-dato"><span className="rs-et">Quién lo lleva</span><b>{t.nombre}</b></div>
+        <p className="rs-nota">Te escribimos al {pedido.telefono} cuando vaya en camino.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="rastreo">
+      <div className="rs-dato"><span className="rs-et">Transportadora</span><b>{t ? t.nombre : "Por confirmar"}</b></div>
+      {pedido.numeroGuia ? (
+        <div className="rs-dato">
+          <span className="rs-et">N.º de guía</span>
+          <span className="rs-guia">
+            <b>{pedido.numeroGuia}</b>
+            <button type="button" className="rs-copiar" onClick={copiar} aria-label="Copiar número de guía" title="Copiar número de guía">
+              {copiada
+                ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                : <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>}
+            </button>
+            <span className="rs-copiado" role="status">{copiada ? "Copiada" : ""}</span>
+          </span>
+        </div>
+      ) : (
+        <div className="rs-dato"><span className="rs-et">N.º de guía</span><span className="rs-pend">Te lo mostramos aquí apenas lo tengamos</span></div>
+      )}
+      {t?.rastreo && pedido.numeroGuia && (
+        <a className="btn rs-ir" href={t.rastreo} target="_blank" rel="noopener noreferrer" onClick={copiar}>
+          Rastrear en {t.nombre}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+        </a>
+      )}
+      {t?.rastreo && pedido.numeroGuia && <p className="rs-nota">Al abrir la página de {t.nombre} copiamos tu guía: solo pégala en su buscador.</p>}
+    </section>
+  );
+}
+
 function DetalleEnvio({ pedido }) {
   const ultimo = PASOS_ENVIO.reduce((u, [k], i) => (pedido[k] ? i : u), -1);
   return (
@@ -358,6 +404,7 @@ function EstadoPedido({ pedido, alCambiar }) {
       </ol>
 
       {pedido.estado === "ENVIADO" && <DetalleEnvio pedido={pedido} />}
+      {(pedido.estado === "ENVIADO" || pedido.estado === "ENTREGADO") && (pedido.transportadora || pedido.numeroGuia) && <Rastreo pedido={pedido} />}
       {pedido.estado === "ENTREGADO" && <NoMeLlego pedido={pedido} alCambiar={alCambiar} />}
 
       <div className="envio-bloques">
@@ -367,7 +414,6 @@ function EstadoPedido({ pedido, alCambiar }) {
           <p>{pedido.direccionEnvio}</p>
           <p>{pedido.ciudad}</p>
           <p className="tel">{pedido.telefono}</p>
-          {pedido.numeroGuia && <p className="guia">Guía <b>{pedido.numeroGuia}</b></p>}
         </section>
         {pedido.metodoPago && (
           <section className="envio-bloque">

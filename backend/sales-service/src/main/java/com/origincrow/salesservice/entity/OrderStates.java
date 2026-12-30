@@ -30,6 +30,11 @@ public final class OrderStates {
     /** Pasos del envío, en orden, que el equipo marca mientras el pedido está ENVIADO. */
     public static final List<String> PASOS_ENVIO = List.of("RECOGIDO", "EN_CAMINO", "EN_CIUDAD", "EN_REPARTO");
 
+    /** Transportadoras con las que se despacha. PROPIO = mensajero de la tienda (sin guía). */
+    public static final List<String> TRANSPORTADORAS = List.of("SERVIENTREGA", "INTERRAPIDISIMO", "COORDINADORA",
+            "ENVIA", "TCC", "DEPRISA", "472", "PROPIO", "OTRA");
+    public static final String TRANSPORTADORAS_REGEX = "^$|^(SERVIENTREGA|INTERRAPIDISIMO|COORDINADORA|ENVIA|TCC|DEPRISA|472|PROPIO|OTRA)$";
+
     public static final String RECLAMO_ABIERTO = "ABIERTO";
     public static final String RECLAMO_RESUELTO = "RESUELTO";
 

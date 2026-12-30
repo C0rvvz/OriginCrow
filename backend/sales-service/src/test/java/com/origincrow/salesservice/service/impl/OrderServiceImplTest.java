@@ -397,6 +397,26 @@ class OrderServiceImplTest {
     }
 
     @Test
+    @DisplayName("Transportadora y guía: se guardan al despachar y se pueden corregir después")
+    void shippingInfo() {
+        Long id = orderService.createOrder(request(101L), CLIENTE).id();
+        assertThatThrownBy(() -> orderService.updateShippingInfo(id,
+                new com.origincrow.salesservice.dto.ShippingInfoRequest("SERVIENTREGA", "123")))
+                .hasMessageContaining("ENVIADO o ENTREGADO");
+
+        Long env = enviado();
+        OrderResponse r = orderService.updateShippingInfo(env,
+                new com.origincrow.salesservice.dto.ShippingInfoRequest("interrapidisimo", " 240012345678 "));
+        assertThat(r.transportadora()).isEqualTo("INTERRAPIDISIMO");
+        assertThat(r.numeroGuia()).isEqualTo("240012345678");
+
+        OrderResponse propio = orderService.updateShippingInfo(env,
+                new com.origincrow.salesservice.dto.ShippingInfoRequest("PROPIO", ""));
+        assertThat(propio.transportadora()).isEqualTo("PROPIO");
+        assertThat(propio.numeroGuia()).isNull();
+    }
+
+    @Test
     @DisplayName("No me llegó: solo el dueño, solo si figura ENTREGADO, uno a la vez y dentro de 15 días")
     void notReceivedClaim() {
         Long id = enviado();

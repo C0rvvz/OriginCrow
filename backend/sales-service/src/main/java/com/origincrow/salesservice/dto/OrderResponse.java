@@ -18,6 +18,7 @@ public record OrderResponse(
         String referenciaPago,
         String motivoCancelacion,
         String numeroGuia,
+        String transportadora,
         LocalDateTime fechaCreacion,
         LocalDateTime fechaExpiracion,
         LocalDateTime fechaPago,

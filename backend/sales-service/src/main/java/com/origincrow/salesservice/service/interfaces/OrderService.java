@@ -28,6 +28,9 @@ public interface OrderService {
     /** El equipo marca un paso del envío (y los anteriores que falten) de un pedido ENVIADO. */
     OrderResponse markTrackingStep(Long id, TrackingStepRequest request);
 
+    /** Solo personal: registra o corrige la transportadora y la guía. */
+    OrderResponse updateShippingInfo(Long id, com.origincrow.salesservice.dto.ShippingInfoRequest request);
+
     /** El dueño avisa que su pedido figura ENTREGADO pero no lo recibió. */
     OrderResponse reportNotReceived(Long id, String motivo, Requester requester);
 

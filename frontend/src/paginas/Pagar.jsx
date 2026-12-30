@@ -192,7 +192,7 @@ export default function Pagar() {
                     {campo === "ciudad" ? (
                       <SelectorCiudad id={campo} value={datos.ciudad} onChange={(v) => cambiar("ciudad")({ target: { value: v } })} invalido={!!errores.ciudad} describedBy={"e-" + campo} />
                     ) : campo === "direccionEnvio" ? (
-                      <CampoDireccion id={campo} value={datos.direccionEnvio} onChange={(v) => cambiar("direccionEnvio")({ target: { value: v } })} invalido={!!errores.direccionEnvio} describedBy={"e-" + campo} />
+                      <CampoDireccion id={campo} conComplemento value={datos.direccionEnvio} onChange={(v) => cambiar("direccionEnvio")({ target: { value: v } })} invalido={!!errores.direccionEnvio} describedBy={"e-" + campo} />
                     ) : (
                       <input id={campo} type={tipo} autoComplete={auto} value={datos[campo]} onChange={cambiar(campo)} aria-invalid={!!errores[campo]} aria-describedby={"e-" + campo} />
                     )}

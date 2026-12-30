@@ -16,6 +16,14 @@ describe("dirección por partes", () => {
       expect(unirDireccion(partirDireccion(t))).toBe(t);
     }
   });
+  it("entiende abreviaturas, minúsculas y lo que va después de la placa", () => {
+    expect(unirDireccion(partirDireccion("cra 43a #12-5"))).toBe("Carrera 43A # 12 - 5");
+    expect(unirDireccion(partirDireccion("Cl 10 bis sur No. 20B este - 30"))).toBe("Calle 10 Bis Sur # 20B Este - 30");
+    const p = partirDireccion("Calle 10F # 12 - 13, Barrio santo domingo");
+    expect(p.tipo).toBe("Calle");
+    expect(p.extra).toBe("Barrio santo domingo");
+    expect(unirDireccion(p)).toBe("Calle 10F # 12 - 13, Barrio santo domingo");
+  });
   it("una dirección con otro formato queda como texto libre", () => {
     const p = partirDireccion("Vereda El Rosal, finca La Esperanza");
     expect(p.tipo).toBe("__otra");

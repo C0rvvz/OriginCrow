@@ -9,6 +9,7 @@ import com.origincrow.salesservice.dto.CreateOrderRequest;
 import com.origincrow.salesservice.dto.OrderItemResponse;
 import com.origincrow.salesservice.dto.OrderResponse;
 import com.origincrow.salesservice.dto.PayOrderRequest;
+import com.origincrow.salesservice.dto.ShippingInfoRequest;
 import com.origincrow.salesservice.dto.TrackingStepRequest;
 import com.origincrow.salesservice.dto.UpdateOrderStatusRequest;
 import com.origincrow.salesservice.entity.CustomerOrder;
@@ -453,6 +454,7 @@ public class OrderServiceImpl implements OrderService {
 
             CustomerOrder shipped = load(id);
             shipped.setNumeroGuia(blankToNull(request.numeroGuia()));
+            shipped.setTransportadora(blankToNull(request.transportadora()));
             shipped.setFechaEnvio(now);
             shipped.setFechaActualizacion(now);
             return mapToResponse(orderRepository.save(shipped));
@@ -509,6 +511,19 @@ public class OrderServiceImpl implements OrderService {
         if (indice >= 3 && order.getFechaEnReparto() == null) order.setFechaEnReparto(now);
         order.setNotaEnvio(truncate(blankToNull(request.nota()), 200));
         order.setFechaActualizacion(now);
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    @Override
+    public OrderResponse updateShippingInfo(Long id, ShippingInfoRequest request) {
+        CustomerOrder order = load(id);
+        if (!ENVIADO.equals(order.getEstado()) && !ENTREGADO.equals(order.getEstado())) {
+            throw new BusinessException("La guía se registra en un pedido ENVIADO o ENTREGADO (estado actual: "
+                    + order.getEstado() + ")");
+        }
+        order.setTransportadora(normalize(request.transportadora()));
+        order.setNumeroGuia(blankToNull(request.numeroGuia()));
+        order.setFechaActualizacion(now());
         return mapToResponse(orderRepository.save(order));
     }
 
@@ -784,6 +799,7 @@ public class OrderServiceImpl implements OrderService {
                 order.getReferenciaPago(),
                 order.getMotivoCancelacion(),
                 order.getNumeroGuia(),
+                order.getTransportadora(),
                 order.getFechaCreacion(),
                 order.getFechaExpiracion(),
                 order.getFechaPago(),

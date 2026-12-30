@@ -4,7 +4,11 @@ import { CUADRANTES, LETRAS, OTRA, TIPOS_VIA, partirDireccion, unirDireccion } f
 /** Campo de dirección por partes con vista previa; las reglas del formato están en lib/direccion.js. */
 const soloNumero = (v) => v.replace(/\D/g, "").slice(0, 3);
 
-export default function CampoDireccion({ id, value, onChange, invalido, describedBy }) {
+/**
+ * conComplemento: muestra siempre el recuadro de apto/torre/barrio (en Pagar, que no tiene campos aparte).
+ * Donde sí los hay (el perfil), solo aparece si la dirección guardada ya traía algo después de la placa.
+ */
+export default function CampoDireccion({ id, value, onChange, invalido, describedBy, conComplemento = false }) {
   const [p, setP] = useState(() => partirDireccion(value));
   const emitido = useRef(value || "");
   // si la dirección cambia desde afuera (por ejemplo, al elegir una dirección guardada), se vuelve a partir
@@ -76,6 +80,11 @@ export default function CampoDireccion({ id, value, onChange, invalido, describe
             </select>
           </label>
         </div>
+      )}
+      {!otra && (conComplemento || p.extra) && (
+        <label className="dir-parte dir-extra"><small>Complemento (opcional)</small>
+          <input placeholder="Apto, torre, conjunto o barrio" maxLength={120} value={p.extra || ""} onChange={(e) => poner({ extra: e.target.value })} aria-describedby={describedBy} />
+        </label>
       )}
       {!otra && (
         <details className="dir-ayuda">

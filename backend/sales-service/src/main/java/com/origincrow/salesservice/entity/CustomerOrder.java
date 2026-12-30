@@ -84,6 +84,10 @@ public class CustomerOrder {
     @Column(name = "numero_guia", length = 60)
     private String numeroGuia;
 
+    /** Código de la transportadora (ver OrderStates.TRANSPORTADORAS). */
+    @Column(name = "transportadora", length = 20)
+    private String transportadora;
+
     @Column(name = "fecha_creacion", nullable = false)
     private LocalDateTime fechaCreacion;
 

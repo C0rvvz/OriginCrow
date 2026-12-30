@@ -9,9 +9,9 @@ import { EVENTOS, navegador } from "./actividad";
 
 const NEGRO = [11, 11, 12];
 const LIMA = [200, 240, 60];
-const CREMA = [246, 243, 238];
-const GRIS = [110, 104, 98];
-const BORDE = [222, 216, 207];
+const CREMA = [245, 245, 243]; // filas alternas en gris muy claro
+const GRIS = [107, 107, 104];
+const BORDE = [226, 226, 223];
 const MARGEN = 16;
 const SIN = "Sin dato";
 
@@ -76,7 +76,7 @@ export async function descargarPdfDatos({ datos, pedidos = [], prendas = [], esc
   doc.setFontSize(8.5);
   doc.setTextColor(...LIMA);
   doc.text("TUS DATOS PERSONALES", ancho - MARGEN, 15.5, { align: "right" });
-  doc.setTextColor(200, 196, 190);
+  doc.setTextColor(200, 200, 198);
   doc.text(fecha(generado, true), ancho - MARGEN, 20.5, { align: "right" });
 
   // ---------- saludo
@@ -143,7 +143,7 @@ export async function descargarPdfDatos({ datos, pedidos = [], prendas = [], esc
     body: filas.map(([k, v]) => [k, v || SIN]),
     styles: { font: "helvetica", fontSize: 10, cellPadding: { top: 2.2, bottom: 2.2, left: 0, right: 3 }, textColor: NEGRO },
     columnStyles: { 0: { cellWidth: 52, textColor: GRIS }, 1: { fontStyle: "bold" } },
-    didParseCell: (c) => { if (c.section === "body" && c.cell.raw === SIN) c.cell.styles.textColor = [170, 164, 158]; },
+    didParseCell: (c) => { if (c.section === "body" && c.cell.raw === SIN) c.cell.styles.textColor = [168, 168, 165]; },
     didDrawCell: (c) => {
       if (c.section === "body" && c.column.index === 1) {
         doc.setDrawColor(...BORDE);

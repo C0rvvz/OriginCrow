@@ -116,6 +116,15 @@ public class OrderController {
         return ResponseEntity.ok(orderService.markTrackingStep(id, request));
     }
 
+    /** Solo personal (lo controla el API Gateway): transportadora y número de guía del despacho. */
+    @PostMapping("/{id}/shipping")
+    public ResponseEntity<OrderResponse> updateShippingInfo(
+            @PathVariable Long id,
+            @Valid @RequestBody com.origincrow.salesservice.dto.ShippingInfoRequest request
+    ) {
+        return ResponseEntity.ok(orderService.updateShippingInfo(id, request));
+    }
+
     /** El cliente avisa que su pedido figura entregado pero no le llegó. */
     @PostMapping("/{id}/not-received")
     public ResponseEntity<OrderResponse> reportNotReceived(
