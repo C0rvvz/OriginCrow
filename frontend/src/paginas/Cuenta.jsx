@@ -366,7 +366,7 @@ function Escaneos() {
   if (!escaneos.length) {
     return (
       <div className="vacio-cuenta">
-        <img src="/img/cuervo-negro.webp" alt="" width="60" height="64" />
+        <img className="vacio-ilus vacio-lupa" src="/img/cuervo/cuervo-lupa.webp" alt="" width="190" height="130" />
         <b>No has escaneado prendas con tu sesión</b>
         <p>Escanea el QR de cualquier prenda Origin Crow para ver si es original; queda guardado aquí.</p>
         {botonEscanear}

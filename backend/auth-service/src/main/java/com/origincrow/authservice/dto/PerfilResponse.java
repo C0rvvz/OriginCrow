@@ -15,6 +15,7 @@ public record PerfilResponse(
         String tallaSuperior,
         String tallaInferior,
         String tallaGorra,
+        String ajusteGorra,
         boolean novedadesCorreo,
         boolean novedadesWhatsapp,
         String fotoPerfil,

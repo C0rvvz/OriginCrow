@@ -68,9 +68,13 @@ public class AppUser {
     @Column(name = "talla_inferior", length = 5)
     private String tallaInferior;
 
-    /** Talla de gorras y buckets: UNICA (ajustable), S/M o L/XL. */
+    /** Talla de gorras y buckets: S/M (56-57 cm) o L/XL (58-60 cm). */
     @Column(name = "talla_gorra", length = 8)
     private String tallaGorra;
+
+    /** Tipo de gorra que prefiere: AJUSTABLE (con correa o broche) o CERRADA (talla fija). */
+    @Column(name = "ajuste_gorra", length = 10)
+    private String ajusteGorra;
 
     /** Autorización para recibir novedades (Ley 1581: debe ser expresa; por defecto no). */
     @Column(name = "novedades_correo")

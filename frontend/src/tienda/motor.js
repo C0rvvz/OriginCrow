@@ -381,10 +381,12 @@ function servidorSimulado(item) {
     .then(u => { if (!u) throw new Error('agotada'); item.unidad = u.id; item.edicion = u.numeroEdicion; item.productId = p.productId; });
 }
 function nuevoItem(p, talla, color) { return { clave: Date.now() + '' + Math.random(), id: p.id, talla, color: color || nombreColor(p), foto: p.colores ? fotoColor(p) : p.fotos[0], pendiente: true }; }
-function agregar(p, talla) {
+// sinVuelo: cuando enseguida se abre el carrito, la prenda no vuela a la bolsa de la cabecera (quedaría tapada);
+// en cambio entra resaltada dentro del carrito
+function agregar(p, talla, { sinVuelo = false } = {}) {
   if (carrito.length >= 5) { avisar('Un pedido puede tener máximo 5 prendas.', null, null, { titulo: 'Carrito lleno', tipo: 'aviso' }); return false; }
   const item = nuevoItem(p, talla);
-  const desde = origenVuelo; carrito.push(item); pintarConteo(true); cerrar(); volarAlCarrito(item.foto, desde);
+  const desde = origenVuelo; carrito.push(item); pintarConteo(true); cerrar(); if (!sinVuelo) volarAlCarrito(item.foto, desde);
   avisar(`${p.nombre}${item.color ? ' · ' + item.color : ''} · talla ${talla}`, 'DESHACER', () => quitar(item.clave), { titulo: 'Agregado al carrito', tipo: 'ok', foto: item.foto, carrito: true });
   servidorSimulado(item).then(() => { item.pendiente = false; p.tallas[talla]--; guardar(); pintarCarrito(); })
     .catch(() => { quitar(item.clave); avisar(`Alguien se la llevó hace un momento. Prueba con otra talla.`, null, null, { titulo: `Se agotó la talla ${talla}`, tipo: 'error' }); });
@@ -454,7 +456,7 @@ function pintarCarrito() {
   if (bn.textContent !== nuevoN) { bn.textContent = nuevoN; bn.classList.remove('salta'); void bn.offsetWidth; bn.classList.add('salta'); }
   if (!carrito.length) { pintarEn($('carritoItems'), '<div class="bolsa-vacia"><img src="/img/cuervo/cuervo-bolsa-vacia.webp" alt=""><b>Tu bolsa está vacía</b><p>Cada prenda es numerada: cuando la pagas, es solo tuya.</p><a class="btn negro" href="#drop" data-cerrar>VER LO NUEVO</a></div>'); pintarEn($('carritoResumen'), ''); return; }
   const subT = carrito.reduce((s, i) => s + porId(i.id).precio, 0), falta = Math.max(0, 250000 - subT);
-  pintarEn($('carritoItems'), `<div class="envio-barra ${falta ? '' : 'listo'}"><p><svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>${falta ? `Agrega <b>${pesos(falta)}</b> más para envío gratis` : '<b>¡Tu envío es gratis!</b>'}</p><i style="--v:${Math.min(100, subT / 2500)}%"></i></div>` + grupos().map(([k, g]) => { const p = porId(g[0].id), i = g[0]; return `<div class="item ${g.some(x => x.pendiente) ? 'pendiente' : ''}" data-k="${k}"><img src="${IMG(i.foto || p.fotos[0])}" alt="${p.nombre}"><div><b>${p.nombre}</b><small>TALLA: ${i.talla}</small>${i.color ? `<small>COLOR: ${i.color}</small>` : ''}<span class="pr">${p.antes ? `<span class="rebaja">${pesos(p.precio)}</span> <s>${pesos(p.antes)}</s>` : pesos(p.precio)}</span><div class="cant"><button data-grupo="${k}" data-acc="menos" aria-label="Quitar una">−</button><output>${g.length}</output><button data-grupo="${k}" data-acc="mas" aria-label="Agregar una">+</button></div></div><button class="borrar" data-grupo="${k}" data-acc="borrar" aria-label="Quitar ${p.nombre} de la bolsa"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`; }).join('')
+  pintarEn($('carritoItems'), `<div class="envio-barra ${falta ? '' : 'listo'}"><p><svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>${falta ? `Agrega <b>${pesos(falta)}</b> más para envío gratis` : '<b>¡Tu envío es gratis!</b>'}</p><i style="--v:${Math.min(100, subT / 2500)}%"></i></div>` + grupos().map(([k, g]) => { const p = porId(g[0].id), i = g[0]; return `<div class="item ${g.some(x => x.pendiente) ? 'pendiente' : ''}${marcaRecien(k)}" data-k="${k}"><img src="${IMG(i.foto || p.fotos[0])}" alt="${p.nombre}"><div><b>${p.nombre}</b><small>TALLA: ${i.talla}</small>${i.color ? `<small>COLOR: ${i.color}</small>` : ''}<span class="pr">${p.antes ? `<span class="rebaja">${pesos(p.precio)}</span> <s>${pesos(p.antes)}</s>` : pesos(p.precio)}</span><div class="cant"><button data-grupo="${k}" data-acc="menos" aria-label="Quitar una">−</button><output>${g.length}</output><button data-grupo="${k}" data-acc="mas" aria-label="Agregar una">+</button></div></div><button class="borrar" data-grupo="${k}" data-acc="borrar" aria-label="Quitar ${p.nombre} de la bolsa"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`; }).join('')
     + '<div class="bolsa-cuervo"><img src="/img/cuervo/cuervo-con-estilo.webp" alt=""><span>¡Buena elección!</span></div>');
   const sub = subT, desc = cupon ? Math.round(sub * CUPONES[cupon] / 100) : 0, envio = sub >= 250000 ? 0 : 12000;
   pintarEn($('carritoResumen'), `<div class="cupon"><label for="cuponIn">Código de descuento</label><form id="cuponForm"><input id="cuponIn" placeholder="ESCRIBE EL CÓDIGO" autocomplete="off" value="${cupon || ''}" ${cupon ? 'disabled' : ''}><button>${cupon ? 'QUITAR' : 'APLICAR'}</button></form><p id="cuponMsj" class="${cupon ? 'ok' : ''}">${cupon ? `Código ${cupon} aplicado: ${CUPONES[cupon]}% de descuento.` : ''}</p></div>
@@ -465,10 +467,26 @@ function pintarCarrito() {
 enDoc('click', e => {
   const r = e.target.closest('[data-rapida]'); if (!r) return; e.stopPropagation(); e.preventDefault();
   const [id, t] = r.dataset.rapida.split('|'); const p = porId(id); if (!p.tallas[t]) return;
-  agregar(p, t); const av = $('avisos'); av.lastElementChild && av.lastElementChild.remove();
-  setTimeout(() => abrir('carrito'), 120);
+  if (!agregar(p, t, { sinVuelo: true })) return;
+  const av = $('avisos'); av.lastElementChild && av.lastElementChild.remove();
+  setTimeout(() => { abrir('carrito'); resaltarEnCarrito(`${p.id}|${t}|${nombreColor(p) || ''}`); }, 120);
 }, true);
 enDoc('mouseout', e => { const f = e.target.closest && e.target.closest('.foto.cara-fija'); if (f && !f.contains(e.relatedTarget)) f.classList.remove('cara-fija', 'ver-atras'); });
+/* La prenda recién agregada entra deslizándose y con un destello lima dentro del carrito.
+   Si el carrito se vuelve a pintar (cuando el servidor confirma la reserva), la animación sigue donde iba. */
+let recien = null;
+function marcaRecien(k) {
+  if (!recien || recien.k !== k) return '';
+  const pasado = Date.now() - recien.t;
+  return pasado < 1400 ? ` recien" style="animation-delay:-${pasado}ms` : '';
+}
+function resaltarEnCarrito(k) {
+  recien = { k, t: Date.now() };
+  pintarCarrito();
+  const fila = [...$('carritoItems').querySelectorAll('.item')].find(el => el.dataset.k === k);
+  if (fila) fila.scrollIntoView({ block: 'nearest', behavior: sinMovimiento ? 'auto' : 'smooth' });
+  const n = $('bolsaN'); if (n) { n.classList.remove('salta'); void n.offsetWidth; n.classList.add('salta'); }
+}
 const grupos = () => { const g = new Map(); carrito.forEach(i => { const k = `${i.id}|${i.talla}|${i.color || ''}`; if (!g.has(k)) g.set(k, []); g.get(k).push(i); }); return [...g.entries()]; };
 $('carritoItems').addEventListener('click', e => {
   const b = e.target.closest('[data-grupo]'); if (!b) return;
@@ -569,13 +587,16 @@ $('formSus').addEventListener('submit', e => {
 const HOMBRO = { 'hoodie-rojo': [179, 164], luna: [121, 121], tormenta: [125, 120], sport: [143, 149], arte: [126, 117], camisa: [152, 162], camisilla: [118, 120], body: [115, 116] };
 // dónde empieza el gancho dentro de cada foto (frente y espalda): el gancho dibujado termina justo ahí y no se ve por detrás de la prenda
 const PUNTA = { 'hoodie-rojo': [29, 0], luna: [6, 15], tormenta: [10, 8], sport: [0, 16], arte: [11, 5], camisa: [0, 46], camisilla: [9, 13], body: [14, 0] };
+// fotos de espalda donde el gancho negro de la foto asoma por encima de la prenda (capucha): fila (px de la foto) donde empieza;
+// en esa vista el gancho dibujado termina ahí y entra en el negro en vez de pasarle por encima
+const JOROBA_ATRAS = { 'hoodie-rojo': 45 };
 const finGancho = f => { const h = HOMBRO[f] || [121, 121], q = PUNTA[f] || [10, 10]; return Math.max(q[0] - h[0], q[1] - h[1]); };
 const INTERIOR = { luna: [4.12, 30], tormenta: [3.88, 30], sport: [4.0, 30], arte: [4.12, 30], camisilla: [2.89, 25] };
 const GANCHO = `<svg class="gancho" viewBox="0 0 200 92" aria-hidden="true"><defs><linearGradient id="gMetal" x1="0" x2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset=".45" stop-color="#cfcfcf"/><stop offset="1" stop-color="#5c5c5c"/></linearGradient><linearGradient id="gMadera" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2724"/><stop offset="1" stop-color="#121010"/></linearGradient></defs><path d="M100 92 V36 C100 30 111 29 111 20 A11 11 0 1 0 89 20 Q89 23 91 24" fill="none" stroke="url(#gMetal)" stroke-width="3.4" stroke-linecap="round"/></svg>`;
 // parte del gancho que pasa por delante del tubo (la cola queda detrás, tapada por el tubo)
 const GANCHO_FRENTE = `<svg class="gancho-frente" viewBox="0 0 200 92" aria-hidden="true"><path d="M100 40 V36 C100 30 111 29 111 20 A11 11 0 0 0 103 9.4" fill="none" stroke="url(#gMetal)" stroke-width="3.4" stroke-linecap="round"/></svg>`;
 if (!PERCHERO.length) $('perchero').hidden = true;
-$('ganchos').innerHTML = PERCHERO.map(id => { const p = porId(id), f = p.percha || p.id; const etq = p.sello && p.selloClase !== 'oro' ? p.sello : (p.edicion ? `QUEDAN ${p.edicion[1]}` : ''); return `<li><button class="prenda" data-perchero="${id}" style="--hf:${(HOMBRO[f] || [121])[0]};--he:${(HOMBRO[f] || [121, 121])[1]};--dg:${finGancho(f)}" aria-label="${p.nombre}, ${pesos(p.precio)}"><i class="tramo" aria-hidden="true"></i>${GANCHO_FRENTE}<span class="colgado">${GANCHO}<span class="cuerpo-prenda"><img class="frente${p.colgada ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgada || f + '-frente'))}" alt="" loading="lazy" decoding="async"><img class="atras${p.colgadaAtras ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgadaAtras || f + '-espalda'))}" alt="" loading="lazy" decoding="async">${etq ? `<span class="etiqueta ${p.selloClase === 'rojo' ? 'rojo' : ''}" style="top:calc(${p.colgada ? 13 : INTERIOR[id] ? INTERIOR[id][0] : 4}% + 34px - var(--hf) / 8 * 1% + var(--sube-px))">${etq.toUpperCase()}</span>` : ''}</span></span><span class="nombre-colgado">${p.nombre.replace(/^(Camiseta|Crop top) /, '')}</span><span class="precio-colgado">${pesos(p.precio)}</span></button></li>`; }).join('');
+$('ganchos').innerHTML = PERCHERO.map(id => { const p = porId(id), f = p.percha || p.id; const etq = p.sello && p.selloClase !== 'oro' ? p.sello : (p.edicion ? `QUEDAN ${p.edicion[1]}` : ''); return `<li><button class="prenda${JOROBA_ATRAS[f] ? ' joroba-atras' : ''}" data-perchero="${id}" style="--hf:${(HOMBRO[f] || [121])[0]};--he:${(HOMBRO[f] || [121, 121])[1]};--dg:${finGancho(f)}${JOROBA_ATRAS[f] ? `;--ja:${JOROBA_ATRAS[f]}` : ''}" aria-label="${p.nombre}, ${pesos(p.precio)}"><i class="tramo" aria-hidden="true"></i>${GANCHO_FRENTE}<span class="colgado">${GANCHO}<span class="cuerpo-prenda"><img class="frente${p.colgada ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgada || f + '-frente'))}" alt="" loading="lazy" decoding="async"><img class="atras${p.colgadaAtras ? ' con-percha' : ''}" src="${IMG('sola/' + (p.colgadaAtras || f + '-espalda'))}" alt="" loading="lazy" decoding="async">${etq ? `<span class="etiqueta ${p.selloClase === 'rojo' ? 'rojo' : ''}" style="top:calc(${p.colgada ? 13 : INTERIOR[id] ? INTERIOR[id][0] : 4}% + 34px - var(--hf) / 8 * 1% + var(--sube-px))">${etq.toUpperCase()}</span>` : ''}</span></span><span class="nombre-colgado">${p.nombre.replace(/^(Camiseta|Crop top) /, '')}</span><span class="precio-colgado">${pesos(p.precio)}</span></button></li>`; }).join('');
 // al deslizar el perchero las prendas se mecen
 (() => { const g = $('ganchos'); let t = 0, x0 = g.scrollLeft; g.addEventListener('scroll', () => { const v = g.scrollLeft - x0; x0 = g.scrollLeft; if (Math.abs(v) < 2) return; g.style.setProperty('--empuje', `${Math.max(-5, Math.min(5, -v * .25))}deg`); g.classList.add('meciendo'); clearTimeout(t); t = setTimeout(() => g.classList.remove('meciendo'), 120); }, { passive: true }); })();
 
@@ -1184,9 +1205,34 @@ $('pdp').addEventListener('click', e => {
     r.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
     enVentana('resize', sync); new MutationObserver(sync).observe(r, { childList: true }); sync();
     if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: .4 }).observe(r);
-    if (!sinMovimiento) cadaTanto(() => { if (!visible || encima || document.hidden || Date.now() < espera || $('pdp').classList.contains('abierta')) return; ir(cual() + 1); }, ms);
+    if (!sinMovimiento && ms) cadaTanto(() => { if (!visible || encima || document.hidden || Date.now() < espera || $('pdp').classList.contains('abierta')) return; ir(cual() + 1); }, ms);
   }
-  carrusel('ganchos', 4500); carrusel('filaLooks', 5000);
+  carrusel('ganchos', 4500); carrusel('filaLooks', 0); // los looks avanzan con su propio paso (abajo)
+
+  // Total looks: el look elegido va pasando solo y su detalle de abajo cambia con él.
+  // Se pausa un rato al tocar un look o las flechas, y mientras el mouse está sobre el detalle.
+  (function () {
+    const fila = $('filaLooks'), det = $('detalleLook');
+    if (!fila || !det || LOOKS.length < 2 || sinMovimiento) return;
+    let espera = 0, leyendo = false, visible = false;
+    const pausa = () => { espera = Date.now() + 15000; };
+    ['pointerdown', 'touchstart', 'keydown'].forEach(ev => { fila.addEventListener(ev, pausa, { passive: true }); det.addEventListener(ev, pausa, { passive: true }); });
+    document.querySelectorAll('[data-carril="filaLooks"]').forEach(b => b.addEventListener('click', pausa));
+    det.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') leyendo = true; });
+    det.addEventListener('pointerleave', () => { leyendo = false; });
+    if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: .35 }).observe(fila);
+    cadaTanto(() => {
+      if (!visible || leyendo || document.hidden || Date.now() < espera || $('pdp').classList.contains('abierta')) return;
+      const i = (lookActual + 1) % LOOKS.length;
+      pintarLook(i);
+      det.animate?.([{ opacity: .35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
+      // que el look elegido quede a la vista dentro de la fila
+      const b = fila.querySelector(`[data-look="${i}"]`), base = fila.children[0];
+      if (!b || !base) return;
+      const x = b.offsetLeft - base.offsetLeft;
+      if (x < fila.scrollLeft || x + b.offsetWidth > fila.scrollLeft + fila.clientWidth + 2) fila.scrollTo({ left: i === 0 ? 0 : x - (fila.clientWidth - b.offsetWidth), behavior: 'smooth' });
+    }, 5000);
+  })();
 
   // botón de volver arriba
   const arriba = $('arriba');

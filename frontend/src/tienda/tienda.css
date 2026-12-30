@@ -396,6 +396,8 @@ s:has(+ .rebaja){color:var(--gris);font-weight:500;margin-right:8px}
 .prenda img.frente{transform:translateY(calc(var(--sube-px) - var(--hf) / 8 * 1%));clip-path:inset(calc(var(--hf) / 8 * 1% - var(--sube-px) - var(--tubo)) -60px -60px -60px)}
 .prenda img.atras{transform:translateY(calc(var(--sube-px) - var(--he) / 8 * 1%));clip-path:inset(calc(var(--he) / 8 * 1% - var(--sube-px) - var(--tubo)) -60px -60px -60px)}
 .prenda img.con-percha{inset:-2px 4% 0;width:92%;height:calc(100% + 2px)}
+/* espalda con el gancho negro asomando: los dos tramos del gancho dibujado terminan donde empieza ese negro */
+@media(hover:hover){.prenda.joroba-atras:hover :is(.gancho,.gancho-frente){clip-path:inset(0 0 calc(92px - (79px + (var(--ja) - var(--he)) * var(--ancho) / 720)) 0)}}
 @media(hover:hover){.prenda:hover img.frente{opacity:0}.prenda:hover img.atras{opacity:1}.prenda:hover .colgado{animation:mecerse 1.6s cubic-bezier(.3,.6,.4,1)}}
 @keyframes mecerse{0%{transform:rotate(0)}18%{transform:rotate(3.2deg)}40%{transform:rotate(-2.2deg)}60%{transform:rotate(1.2deg)}80%{transform:rotate(-.5deg)}100%{transform:rotate(0)}}
 .prenda:focus-visible{outline:none}.prenda:focus-visible .nombre-colgado{text-decoration:underline;text-underline-offset:4px}
@@ -641,8 +643,9 @@ footer{background:#141414;color:#fff;padding:64px 0 30px;font-size:15px}
 .campo-sus button{flex:none;border:0;background:#fff;color:#0b0a0c;font:800 15px var(--sans);letter-spacing:.02em;padding:0 26px;text-transform:uppercase}
 .campo-sus button:hover{background:var(--oro2)}
 .pie-sus label.check{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:#d8d8d8;line-height:1.45}
-.pie-sus label.check input{appearance:none;flex:none;width:20px;height:20px;border:1px solid #fff;margin:1px 0 0;display:grid;place-items:center;cursor:pointer}
-.pie-sus label.check input:checked::after{content:"✓";font-size:14px;font-weight:800}
+.pie-sus label.check input{margin-top:1px;border-color:#fff;background:transparent}
+.pie-sus label.check input:checked{background:#c8f03c;border-color:#c8f03c}
+.pie-sus label.check input:checked::before{background:#0b0b0c}
 .pie-sus .legal-sus{font-size:13px;color:#8d8d8d;line-height:1.55;margin:0}
 .pie-sus .legal-sus a{color:#fff}
 .pie-sus .msj{font-size:14px;min-height:20px;margin:0}
@@ -798,7 +801,7 @@ body:has(#escondido.visto) :is(#chatBtn,#chatBurbuja,#arriba,#consent,.a11y){opa
 .consent-x:hover{background:#f0eeeb}.consent-x svg{width:18px;height:18px}
 .consent-opc{display:grid;gap:10px;margin-top:14px}
 .consent-opc label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--borde);border-radius:8px;cursor:pointer}
-.consent-opc input{margin-top:3px;accent-color:var(--negro);width:16px;height:16px;flex:none}
+.consent-opc input{margin-top:1px}
 .consent-opc b{display:block;font-size:13.5px}
 .consent-opc span{font-size:12.5px;color:#55504c}
 .consent-bot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
@@ -1347,3 +1350,21 @@ body.chat-abierto #chatBtn{transform:scale(0)}
 .vuelo-prenda img{width:100%;height:100%;object-fit:cover}
 #abrirCarrito.salta{animation:saltaBolsa .5s cubic-bezier(.3,1.6,.5,1)}
 @media(max-width:560px){.otro-tallas{gap:4px}.otro-tallas button{min-width:28px;height:28px;padding:0 5px}}
+
+/* ---------- casillas propias (todas las páginas): cuadro redondeado; al marcar, fondo negro con chulo lima ---------- */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;width:20px;height:20px;margin:0;padding:0;border:2px solid #0b0b0c;border-radius:6px;background:#fff;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s,box-shadow .15s}
+input[type=checkbox]::before{content:"";width:12px;height:12px;background:#c8f03c;clip-path:polygon(12% 50%,0 63%,38% 100%,100% 22%,87% 9%,37% 73%);transform:scale(0);transition:transform .18s cubic-bezier(.2,.9,.3,1.5)}
+input[type=checkbox]:checked{background:#0b0b0c}
+input[type=checkbox]:checked::before{transform:scale(1)}
+input[type=checkbox]:hover:not(:disabled){box-shadow:0 0 0 5px rgba(11,11,12,.07)}
+input[type=checkbox]:focus{outline:none}
+input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(200,240,60,.65)}
+input[type=checkbox]:disabled{opacity:.5;cursor:default}
+input[type=checkbox][aria-invalid=true]{border-color:#c0392b}
+
+/* carrito: la prenda que acaba de entrar se desliza y destella en lima */
+#carritoItems .item.recien{border-radius:6px;animation:destelloItem 1.4s ease-out}
+@keyframes destelloItem{0%{transform:translateX(40px);opacity:0;background:rgba(200,240,60,0);box-shadow:0 0 0 8px rgba(200,240,60,0)}18%{transform:none;opacity:1;background:rgba(200,240,60,.35);box-shadow:0 0 0 8px rgba(200,240,60,.35)}100%{background:rgba(200,240,60,0);box-shadow:0 0 0 8px rgba(200,240,60,0)}}
+@media(prefers-reduced-motion:reduce){#carritoItems .item.recien{animation:none}}
+/* la X de los paneles: anillo redondo en vez del recuadro dorado */
+.panel .cerrar:focus-visible{outline:none;border-radius:50%;box-shadow:0 0 0 2px var(--negro),0 0 0 5px rgba(200,240,60,.6)}

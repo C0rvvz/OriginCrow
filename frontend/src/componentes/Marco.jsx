@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { leerCarrito } from "../lib/carrito";
 import { useSesion } from "../contexto/SesionContext";
@@ -38,10 +39,12 @@ export function Cabecera() {
             <span>TIENDA</span>
           </Link>
         </div>
-        <Link className="logo" to="/" aria-label="Origin Crow, inicio">
+        {/* el logo sube al inicio de esta misma página; para ir a la tienda está el botón TIENDA */}
+        <a className="logo" href="#top" aria-label="Origin Crow, subir al inicio de la página"
+          onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }}>
           <span className="ave-logo"><img src="/img/cuervo-blanco.webp" alt="" width="35" height="38" /></span>
           <span className="palabra-logo"><img src="/img/letras-nuevo.webp" alt="" width="176" height="20" /></span>
-        </Link>
+        </a>
         <div className="iconos">
           <Link className="icono" to="/cuenta" aria-label={usuario ? `Mi cuenta (${usuario.nombre})` : "Iniciar sesión"}>
             <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
@@ -125,5 +128,26 @@ export function Mensaje({ tipo = "info", titulo, children }) {
         {children && <p>{children}</p>}
       </div>
     </div>
+  );
+}
+
+/**
+ * El mismo mensaje, pero flotando abajo en el centro de la pantalla (como los avisos de la tienda),
+ * para que se vea aunque el botón quede lejos. Se cierra solo o con la X.
+ */
+export function AvisoFlotante({ tipo = "ok", titulo, children, alCerrar, duracion = 4000 }) {
+  useEffect(() => {
+    if (!duracion) return undefined;
+    const t = setTimeout(alCerrar, duracion);
+    return () => clearTimeout(t);
+  }, [alCerrar, duracion, children]);
+  return createPortal(
+    <div className="aviso-flotante">
+      <Mensaje tipo={tipo} titulo={titulo}>{children}</Mensaje>
+      <button type="button" className="aviso-cerrar" onClick={alCerrar} aria-label="Cerrar aviso">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>,
+    document.body,
   );
 }

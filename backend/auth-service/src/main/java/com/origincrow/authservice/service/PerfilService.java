@@ -96,6 +96,7 @@ public class PerfilService {
         u.setTallaSuperior(vacioANull(r.getTallaSuperior()));
         u.setTallaInferior(vacioANull(r.getTallaInferior()));
         u.setTallaGorra(vacioANull(r.getTallaGorra()));
+        u.setAjusteGorra(vacioANull(r.getAjusteGorra()));
         u.setNovedadesCorreo(Boolean.TRUE.equals(r.getNovedadesCorreo()));
         u.setNovedadesWhatsapp(Boolean.TRUE.equals(r.getNovedadesWhatsapp()));
         return respuesta(usuarios.save(u), rol);
@@ -275,6 +276,7 @@ public class PerfilService {
         u.setTallaSuperior(null);
         u.setTallaInferior(null);
         u.setTallaGorra(null);
+        u.setAjusteGorra(null);
         u.setNovedadesCorreo(false);
         u.setNovedadesWhatsapp(false);
         u.setClaveLocal(false);
@@ -289,7 +291,7 @@ public class PerfilService {
 
     private PerfilResponse respuesta(AppUser u, String rol) {
         return new PerfilResponse(u.getId(), u.getNombre(), u.getCorreo(), rol, u.getTelefono(), u.getFechaNacimiento(),
-                u.getTipoDocumento(), u.getNumeroDocumento(), u.getTallaSuperior(), u.getTallaInferior(), u.getTallaGorra(),
+                u.getTipoDocumento(), u.getNumeroDocumento(), u.getTallaSuperior(), u.getTallaInferior(), u.getTallaGorra(), u.getAjusteGorra(),
                 Boolean.TRUE.equals(u.getNovedadesCorreo()), Boolean.TRUE.equals(u.getNovedadesWhatsapp()),
                 u.getFotoPerfil(), u.getFechaRegistro(), !Boolean.FALSE.equals(u.getClaveLocal()));
     }

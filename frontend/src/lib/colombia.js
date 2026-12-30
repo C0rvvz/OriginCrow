@@ -47,8 +47,10 @@ export const CIUDADES = [
 export const TIPOS_DOCUMENTO = [["CC", "Cédula de ciudadanía"], ["CE", "Cédula de extranjería"], ["TI", "Tarjeta de identidad"], ["PP", "Pasaporte"], ["NIT", "NIT"]];
 export const TALLAS_SUPERIOR = ["XS", "S", "M", "L", "XL", "XXL"];
 export const TALLAS_INFERIOR = ["28", "30", "32", "34", "36", "38", "40"];
-/** Gorras (talla única con ajuste) y buckets (S/M o L/XL). [valor, texto] */
-export const TALLAS_GORRA = [["UNICA", "Única (ajustable)"], ["S/M", "S/M · 56-57 cm"], ["L/XL", "L/XL · 58-60 cm"]];
+/** Gorras y buckets: talla por medida de la cabeza. [valor, texto] */
+export const TALLAS_GORRA = [["S/M", "S/M · 56-57 cm"], ["L/XL", "L/XL · 58-60 cm"]];
+// el tipo de gorra va aparte de la talla: una ajustable también puede ser S/M o L/XL
+export const AJUSTES_GORRA = [["AJUSTABLE", "Ajustable"], ["CERRADA", "Cerrada (fija)"]];
 
 /** Texto de una dirección guardada en una sola línea (para el pedido). */
 export function direccionEnLinea(d) {

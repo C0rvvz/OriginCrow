@@ -39,8 +39,11 @@ public class PerfilRequest {
     @Pattern(regexp = "^$|^(28|30|32|34|36|38|40)$", message = "Talla inferior no válida")
     private String tallaInferior;
 
-    @Pattern(regexp = "^$|^(UNICA|S/M|L/XL)$", message = "Talla de gorra no válida")
+    @Pattern(regexp = "^$|^(S/M|L/XL)$", message = "Talla de gorra no válida")
     private String tallaGorra;
+
+    @Pattern(regexp = "^$|^(AJUSTABLE|CERRADA)$", message = "Tipo de gorra no válido")
+    private String ajusteGorra;
 
     private Boolean novedadesCorreo;
 

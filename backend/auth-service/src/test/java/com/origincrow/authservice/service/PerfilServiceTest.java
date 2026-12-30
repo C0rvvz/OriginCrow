@@ -111,6 +111,7 @@ class PerfilServiceTest {
         r.setFechaNacimiento(LocalDate.of(2000, 5, 1));
         r.setTallaSuperior("M");
         r.setTallaGorra("S/M");
+        r.setAjusteGorra("AJUSTABLE");
         r.setNovedadesCorreo(true);
         PerfilResponse p = servicio.actualizar("ana@correo.com", "CLIENTE", r);
         assertEquals("Ana María Pérez", p.nombre());
@@ -118,6 +119,7 @@ class PerfilServiceTest {
         assertNull(p.numeroDocumento());
         assertEquals("M", p.tallaSuperior());
         assertEquals("S/M", p.tallaGorra());
+        assertEquals("AJUSTABLE", p.ajusteGorra());
         assertTrue(p.novedadesCorreo());
         assertFalse(p.novedadesWhatsapp());
         assertEquals("ana@correo.com", p.correo());

@@ -1,12 +1,13 @@
 /* Secciones del perfil del cliente: mis datos, direcciones, sesiones y privacidad (descargar y eliminar). */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Mensaje } from "../../componentes/Marco";
+import { AvisoFlotante, Mensaje } from "../../componentes/Marco";
+import { EVENTOS, navegador } from "../../lib/actividad";
 import CampoClave from "../../componentes/CampoClave";
 import apiClient, { mensajeDeError } from "../../api/apiClient";
 import { cerrarSesionLocal, guardarSesion } from "../../lib/sesion";
 import { fechaCorta, fechaHora } from "../../lib/formato";
-import { DEPARTAMENTOS, TALLAS_GORRA, TALLAS_INFERIOR, TALLAS_SUPERIOR, TIPOS_DOCUMENTO } from "../../lib/colombia";
+import { AJUSTES_GORRA, DEPARTAMENTOS, TALLAS_GORRA, TALLAS_INFERIOR, TALLAS_SUPERIOR, TIPOS_DOCUMENTO } from "../../lib/colombia";
 import SelectorCiudad from "../../componentes/SelectorCiudad";
 import CampoDireccion from "../../componentes/CampoDireccion";
 
@@ -42,12 +43,35 @@ function ChipsTalla({ etiqueta, opciones, valor, alElegir, pronto }) {
   return (
     <div className="chips-talla">
       <p className="chips-et">{etiqueta}{pronto && <span className="pronto">PRÓXIMAMENTE</span>}</p>
+      {pronto && <p className="chips-nota">{pronto}</p>}
       <div className="chips" role="group" aria-label={etiqueta}>
         {opciones.map(([v, t]) => (
           <button type="button" key={v} aria-pressed={valor === v} onClick={() => alElegir(v)}>{t}</button>
         ))}
       </div>
-      {pronto && <small className="chips-nota">{pronto}</small>}
+    </div>
+  );
+}
+
+// gorras: el tipo (ajustable o cerrada) y la talla se eligen por separado
+function TallaGorra({ ajuste, talla, alElegirAjuste, alElegirTalla }) {
+  const grupo = (nombre, opciones, valor, alElegir) => (
+    <div className="gorra-grupo">
+      <span className="chips-sub">{nombre}</span>
+      <div className="chips" role="group" aria-label={`${nombre} de gorra`}>
+        {opciones.map(([v, t]) => (
+          <button type="button" key={v} aria-pressed={valor === v} onClick={() => alElegir(v)}>{t}</button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className="chips-talla">
+      <p className="chips-et">Gorras y buckets</p>
+      <div className="chips-gorra">
+        {grupo("Tipo", AJUSTES_GORRA, ajuste, alElegirAjuste)}
+        {grupo("Talla", TALLAS_GORRA, talla, alElegirTalla)}
+      </div>
     </div>
   );
 }
@@ -56,12 +80,16 @@ export function MisDatos({ perfil, alGuardar }) {
   const inicial = (p) => ({
     nombre: p.nombre || "", telefono: p.telefono || "", fechaNacimiento: p.fechaNacimiento || "",
     tipoDocumento: p.tipoDocumento || "", numeroDocumento: p.numeroDocumento || "",
-    tallaSuperior: p.tallaSuperior || "", tallaInferior: p.tallaInferior || "", tallaGorra: p.tallaGorra || "",
+    tallaSuperior: p.tallaSuperior || "", tallaInferior: p.tallaInferior || "",     // "UNICA" era la opción antigua: equivale a ajustable sin talla
+    tallaGorra: p.tallaGorra === "UNICA" ? "" : p.tallaGorra || "",
+    ajusteGorra: p.ajusteGorra || (p.tallaGorra === "UNICA" ? "AJUSTABLE" : ""),
     novedadesCorreo: !!p.novedadesCorreo, novedadesWhatsapp: !!p.novedadesWhatsapp,
   });
   const [d, setD] = useState(() => inicial(perfil));
   const [err, setErr] = useState({});
   const [msj, setMsj] = useState(null);
+  const [guardado, setGuardado] = useState(0); // >0 muestra el aviso flotante de "guardado"
+  const cerrarGuardado = useCallback(() => setGuardado(0), []);
   const [enviando, setEnviando] = useState(false);
   const hoy = new Date().toISOString().slice(0, 10);
 
@@ -90,8 +118,10 @@ export function MisDatos({ perfil, alGuardar }) {
       const r = await apiClient.put("/api/auth/perfil", { ...d, fechaNacimiento: d.fechaNacimiento || null });
       setD(inicial(r.data));
       alGuardar(r.data);
-      setMsj({ tipo: "ok", t: "Guardamos tus datos." });
+      setMsj(null);
+      setGuardado(Date.now());
     } catch (er) {
+      setGuardado(0);
       setMsj({ tipo: "mal", t: mensajeDeError(er, "No pudimos guardar tus datos.") });
     } finally {
       setEnviando(false);
@@ -142,7 +172,7 @@ export function MisDatos({ perfil, alGuardar }) {
       <section className="datos-bloque">
         <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a2 2 0 1 1 2-2M12 7v2L3 16a1 1 0 0 0 .6 1.8h16.8A1 1 0 0 0 21 16l-9-7" /></svg>Mis tallas <small>Para tenerlas a mano cuando compres</small></h3>
         <ChipsTalla etiqueta="Camisetas y buzos" opciones={TALLAS_SUPERIOR.map((t) => [t, t])} valor={d.tallaSuperior} alElegir={talla("tallaSuperior")} />
-        <ChipsTalla etiqueta="Gorras y buckets" opciones={TALLAS_GORRA} valor={d.tallaGorra} alElegir={talla("tallaGorra")} />
+        <TallaGorra ajuste={d.ajusteGorra} talla={d.tallaGorra} alElegirAjuste={talla("ajusteGorra")} alElegirTalla={talla("tallaGorra")} />
         <ChipsTalla etiqueta="Pantalones" opciones={TALLAS_INFERIOR.map((t) => [t, t])} valor={d.tallaInferior} alElegir={talla("tallaInferior")}
           pronto="Aún no vendemos pantalones. Guarda tu talla y te tenemos en cuenta cuando lleguen." />
       </section>
@@ -163,6 +193,7 @@ export function MisDatos({ perfil, alGuardar }) {
       </section>
 
       {msj && <Mensaje tipo={msj.tipo}>{msj.t}</Mensaje>}
+      {guardado > 0 && <AvisoFlotante key={guardado} titulo="Guardado" alCerrar={cerrarGuardado}>Tus datos quedaron actualizados.</AvisoFlotante>}
       <button className="btn negro" disabled={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CAMBIOS"}</button>
       {perfil.fechaRegistro && <p className="perfil-desde">Parte de Origin Crow desde el {fechaCorta(perfil.fechaRegistro)}.</p>}
     </form>
@@ -171,10 +202,14 @@ export function MisDatos({ perfil, alGuardar }) {
 
 // ------------------------------------------------------------------ direcciones
 
-const DIR_VACIA = { alias: "", destinatario: "", telefono: "", departamento: "Antioquia", ciudad: "", direccion: "", detalle: "", barrio: "", indicaciones: "", predeterminada: false };
+const DIR_VACIA = { alias: "Casa", destinatario: "", telefono: "", departamento: "Antioquia", ciudad: "", direccion: "", detalle: "", barrio: "", indicaciones: "", predeterminada: false };
+
+// nombres frecuentes de una dirección; "Otro" deja escribir el que quiera (se puede pegar)
+const ALIAS_FIJOS = ["Casa", "Oficina"];
 
 function FormDireccion({ inicial, alGuardar, alCancelar }) {
   const [d, setD] = useState({ ...DIR_VACIA, ...inicial });
+  const [aliasOtro, setAliasOtro] = useState(() => !ALIAS_FIJOS.includes({ ...DIR_VACIA, ...inicial }.alias));
   const [err, setErr] = useState({});
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -188,7 +223,7 @@ function FormDireccion({ inicial, alGuardar, alCancelar }) {
   const enviar = async (e) => {
     e.preventDefault();
     const x = {};
-    if (!d.alias.trim()) x.alias = "Ponle un nombre, por ejemplo Casa.";
+    if (!d.alias.trim()) x.alias = "Escribe un nombre, por ejemplo Casa de mi mamá.";
     if (d.destinatario.trim().length < 2) x.destinatario = "Escribe quién recibe.";
     if (!TELEFONO.test(d.telefono.trim())) x.telefono = "Escribe un celular válido.";
     if (d.ciudad.trim().length < 3) x.ciudad = "Elige la ciudad o escríbela en \"Otra\".";
@@ -214,7 +249,19 @@ function FormDireccion({ inicial, alGuardar, alCancelar }) {
     <form className="tarjeta-form dir-form" onSubmit={enviar} noValidate>
       <h2>{d.id ? "Editar dirección" : "Nueva dirección"}</h2>
       <div className="perfil-rejilla">
-        {texto("alias", "Nombre", { input: { maxLength: 40, placeholder: "Casa, Oficina…" } })}
+        <Campo id="d-alias-tipo" etiqueta="Nombre" error={aliasOtro ? undefined : err.alias}>
+          <select id="d-alias-tipo" value={aliasOtro ? "Otro" : d.alias}
+            onChange={(e) => {
+              const v = e.target.value;
+              setAliasOtro(v === "Otro");
+              setD((x) => ({ ...x, alias: v === "Otro" ? "" : v }));
+              setErr((x) => ({ ...x, alias: undefined }));
+            }}>
+            {ALIAS_FIJOS.map((t) => <option key={t}>{t}</option>)}
+            <option value="Otro">Otro</option>
+          </select>
+        </Campo>
+        {aliasOtro && texto("alias", "¿Cómo la llamamos?", { input: { maxLength: 40, placeholder: "Ej. Casa de mi mamá, Finca", autoFocus: !d.id } })}
         {texto("destinatario", "Quién recibe", { input: { autoComplete: "name", maxLength: 120 } })}
         {texto("telefono", "Celular", { input: { type: "tel", autoComplete: "tel", inputMode: "tel", maxLength: 18 } })}
         <Campo id="d-departamento" etiqueta="Departamento">
@@ -231,7 +278,7 @@ function FormDireccion({ inicial, alGuardar, alCancelar }) {
             <CampoDireccion id="d-direccion" value={d.direccion} onChange={poner("direccion")} invalido={!!err.direccion} describedBy="e-d-direccion" />
           </Campo>
         </div>
-        {texto("detalle", "Apartamento, torre o interior", { ayuda: "Opcional.", input: { autoComplete: "address-line2", maxLength: 80 } })}
+        {texto("detalle", "Apartamento, torre o interior", { ayuda: "Opcional. Para que el mensajero llegue a tu puerta.", input: { autoComplete: "address-line2", maxLength: 80, placeholder: "Ej. Apto 302, Torre 2" } })}
       </div>
       <div className="campo">
         <label htmlFor="d-indicaciones">Indicaciones para el mensajero</label>
@@ -309,31 +356,7 @@ export function Direcciones() {
 
 // ------------------------------------------------------------------ sesiones y actividad
 
-const EVENTOS = {
-  LOGIN: "Inicio de sesión",
-  LOGIN_GOOGLE: "Inicio de sesión con Google",
-  LOGIN_FACEBOOK: "Inicio de sesión con Facebook",
-  LOGIN_FALLIDO: "Contraseña equivocada",
-  BLOQUEO: "Cuenta bloqueada 15 min por intentos",
-  LOGIN_BLOQUEADO: "Intento durante el bloqueo",
-  REGISTRO: "Cuenta creada",
-  CORREO_VERIFICADO: "Correo confirmado",
-  CORREO_CAMBIADO: "Correo corregido",
-  VERIFICACION_REENVIADA: "Correo de confirmación reenviado",
-  RECUPERAR_PEDIDO: "Pidió recuperar la contraseña",
-  CLAVE_RESTABLECIDA: "Contraseña restablecida",
-  CLAVE_CAMBIADA: "Cambio de contraseña",
-  PERFIL_ACTUALIZADO: "Datos actualizados",
-  SESIONES_CERRADAS: "Se cerraron las sesiones",
-  DATOS_DESCARGADOS: "Descarga de sus datos",
-};
 
-function navegador(ua) {
-  if (!ua) return "";
-  const n = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Navegador";
-  const so = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
-  return so ? `${n} en ${so}` : n;
-}
 
 export function Sesiones() {
   const [msj, setMsj] = useState(null);
@@ -410,21 +433,11 @@ export function Actividad() {
 
 // ------------------------------------------------------------------ privacidad
 
-function descargar(nombre, datos) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nombre;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function DescargarDatos() {
   const [estado, setEstado] = useState(null);
   const bajar = async () => {
-    setEstado({ tipo: "info", t: "Preparando tu archivo…" });
+    setEstado({ tipo: "info", t: "Preparando tu PDF…" });
     try {
       const [perfil, pedidos, prendas, escaneos] = await Promise.all([
         apiClient.get("/api/auth/perfil/datos"),
@@ -432,10 +445,9 @@ function DescargarDatos() {
         apiClient.get("/api/my-garments").catch(() => ({ data: [] })),
         apiClient.get("/api/my-garments/scans").catch(() => ({ data: [] })),
       ]);
-      descargar(`mis-datos-origin-crow-${new Date().toISOString().slice(0, 10)}.json`, {
-        ...perfil.data, pedidos: pedidos.data, prendas: prendas.data, escaneos: escaneos.data,
-      });
-      setEstado({ tipo: "ok", t: "Listo, descargamos el archivo con tus datos." });
+      const { descargarPdfDatos } = await import("../../lib/pdfDatos");
+      await descargarPdfDatos({ datos: perfil.data, pedidos: pedidos.data, prendas: prendas.data, escaneos: escaneos.data });
+      setEstado({ tipo: "ok", t: "Descargamos un PDF con tus datos. Búscalo en tus descargas." });
     } catch (e) {
       setEstado({ tipo: "mal", t: mensajeDeError(e, "No pudimos preparar el archivo.") });
     }
@@ -443,9 +455,9 @@ function DescargarDatos() {
   return (
     <div className="tarjeta-form">
       <h2>Descargar mis datos</h2>
-      <p className="ayuda-form">Un archivo con tu perfil, direcciones, pedidos, prendas vinculadas, prendas escaneadas y la actividad de tu cuenta.</p>
+      <p className="ayuda-form">Un PDF fácil de leer con tu perfil, direcciones, pedidos, prendas vinculadas, prendas escaneadas y la actividad de tu cuenta.</p>
       {estado && <Mensaje tipo={estado.tipo}>{estado.t}</Mensaje>}
-      <button className="btn linea" onClick={bajar}>DESCARGAR ARCHIVO</button>
+      <button className="btn linea" onClick={bajar}>DESCARGAR PDF</button>
     </div>
   );
 }

@@ -77,7 +77,9 @@
 /* ilustraciones de los estados vacíos (prendas, direcciones): a color completo */
 .vacio-cuenta img.vacio-ilus{opacity:1;width:160px;height:auto}
 @keyframes traePedido{0%,100%{transform:none}50%{transform:translateY(-4px) rotate(-2deg)}}
-@media(prefers-reduced-motion:reduce){.vacio-cuenta img.vacio-pedido{animation:none}}
+.vacio-cuenta img.vacio-lupa{width:190px;animation:buscaLupa 3.2s ease-in-out infinite;transform-origin:30% 100%}
+@keyframes buscaLupa{0%,100%{transform:none}50%{transform:rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.vacio-cuenta img.vacio-pedido,.vacio-cuenta img.vacio-lupa{animation:none}}
 .vacio-cuenta b{font:900 20px/1.2 var(--sans);text-transform:uppercase}
 .vacio-cuenta p{margin:0 0 12px;color:var(--gris)}
 
@@ -325,7 +327,7 @@ img.img-previa { background-color: transparent; animation: none; border-radius: 
 /* ---------- Casilla de autorización de datos al crear cuenta ---------- */
 .campo-check{margin:2px 0 14px}
 .campo-check label{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.45;color:#3d3639;cursor:pointer}
-.campo-check input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--negro)}
+.campo-check input{margin:0}
 .campo-check a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .campo-check small{display:block;min-height:18px;margin:4px 0 0 28px;font-size:13px;color:var(--rojo)}
 
@@ -540,7 +542,7 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .dir-guardadas legend{font:700 12px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}
 .dir-guardadas label{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--borde);border-radius:4px;padding:12px 14px;cursor:pointer}
 .dir-guardadas label.activa{border-color:var(--negro)}
-.dir-guardadas input{accent-color:var(--negro);margin-top:3px}
+.dir-guardadas input{margin-top:1px}
 .dir-guardadas span{display:flex;flex-direction:column;gap:2px}
 .dir-guardadas small{color:var(--gris);font-size:13px}
 .legal-texto [id]{scroll-margin-top:96px}
@@ -559,7 +561,9 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .campo .dir-num input{text-align:center;padding-inline:8px}
 .campo .dir-letra select,.campo .dir-cuad select{padding-inline:8px}
 .campo .dir-bis{display:inline-flex;align-items:center;gap:7px;height:50px;padding:0 16px;border:1.5px solid var(--borde);border-radius:999px;background:#fff;cursor:pointer;font:700 13px/1 var(--sans);letter-spacing:.04em;text-transform:none;transition:background .2s,color .2s,border-color .2s}
-.campo .dir-bis input{width:16px;height:16px;padding:0;margin:0;accent-color:#fff;cursor:pointer}
+.campo .dir-bis input{width:18px;height:18px;border-color:currentColor;border-radius:5px;background:transparent}
+.campo .dir-bis input:checked{background:#c8f03c;border-color:#c8f03c}
+.campo .dir-bis input:checked::before{background:#0b0b0c}
 .campo .dir-bis.activo{background:var(--negro);border-color:var(--negro);color:#fff}
 .dir-signo{font:800 22px/50px var(--sans);color:var(--gris);padding:0 2px}
 .dir-vista{margin:0;padding:9px 12px;border-radius:4px;background:#f4f1ec;font:600 14px/1.3 var(--sans);color:#4a4540}
@@ -624,7 +628,14 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .chips button:hover{border-color:var(--negro);transform:translateY(-1px)}
 .chips button[aria-pressed=true]{background:var(--negro);border-color:var(--negro);color:#fff}
 .chips button:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
-.chips-nota{display:block;margin-top:8px;font-size:13px;color:var(--gris)}
+/* la nota va pegada al título de su grupo, no como aviso suelto */
+.chips-nota{margin:-2px 0 10px;font-size:13px;line-height:1.4;color:var(--gris)}
+/* gorras: dos grupos (tipo y talla) lado a lado; en celular uno debajo del otro */
+.chips-gorra{display:flex;flex-wrap:wrap;gap:12px 28px}
+.gorra-grupo{display:flex;flex-direction:column;gap:6px}
+.gorra-grupo + .gorra-grupo{padding-left:28px;border-left:1.5px solid var(--borde)}
+.chips-sub{font:700 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--gris)}
+@media(max-width:600px){.chips-gorra{flex-direction:column;gap:14px}.gorra-grupo{width:100%}.gorra-grupo + .gorra-grupo{padding-left:0;border-left:0}.gorra-grupo .chips button{padding:0 14px}}
 .interruptor{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #eee8de;cursor:pointer}
 .interruptor:last-of-type{border-bottom:0}
 .interruptor input{position:absolute;opacity:0;pointer-events:none}
@@ -652,6 +663,15 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .msj-cuervo img.acento{opacity:1}
 @media(max-width:560px){.msj-caja{padding-right:70px}.msj-cuervo{width:58px;right:8px}}
 @media(prefers-reduced-motion:reduce){.msj-caja{animation:none}}
+/* aviso flotante: el mismo mensaje, abajo al centro como en la tienda, y se cierra solo */
+.aviso-flotante{position:fixed;left:50%;bottom:20px;z-index:120;width:min(92vw,440px);transform:translateX(-50%);animation:avisoSube .35s cubic-bezier(.2,.9,.3,1.2)}
+.aviso-flotante .msj-caja{margin:0;box-shadow:6px 6px 0 var(--negro)}
+.aviso-cerrar{position:absolute;top:6px;right:6px;z-index:2;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--negro);cursor:pointer}
+.aviso-cerrar:hover{background:#0000000f}
+.aviso-cerrar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.aviso-cerrar:focus-visible{outline:2px solid var(--oro);outline-offset:1px}
+@keyframes avisoSube{from{opacity:0;transform:translate(-50%,24px)}to{opacity:1;transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.aviso-flotante{animation:none}}
 
 /* ---------- Verificar: ficha como la de ejemplo (QR y prenda lado a lado, código debajo, datos al costado) ---------- */
 .vf-ficha{display:grid;grid-template-columns:auto minmax(0,1fr);gap:36px;align-items:start;margin-top:22px;padding:28px;background:var(--tinta);border:1px solid var(--linea);border-radius:12px}
@@ -664,9 +684,16 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 @keyframes escaneaUna{to{top:110%}}
 .vf-foto{width:176px;aspect-ratio:4/5;height:auto;align-self:center;object-fit:cover;border-radius:10px;background:#ececea}
 .vf-codigo{margin:14px 0 0;font:600 14px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;color:var(--oro2)}
-.vf-sellos{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .vf-tuya{padding:6px 11px;border-radius:999px;border:2px solid var(--negro);background:#c8f03c;color:var(--negro);font:900 11px/1 var(--sans);letter-spacing:.1em;box-shadow:2px 2px 0 #000;transform:rotate(-3deg)}
 .vf-datos h2{margin-bottom:14px}
+/* dueño de la prenda: el sello y, al lado, su nombre y documento a medias */
+.vf-dueno{display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:12px 14px;border:1.5px dashed rgba(200,240,60,.55);border-radius:12px;background:rgba(200,240,60,.06)}
+.vf-dueno .vf-tuya{flex:none}
+.vf-dueno-datos{display:grid;gap:3px;min-width:0}
+.vf-dueno-datos b{font:800 16px/1.2 var(--sans);color:#f4f1ec;overflow-wrap:anywhere}
+.vf-dueno-datos small{font-size:13px;color:#b9b2a8;letter-spacing:.02em}
+.vf-dueno-datos a{color:#c8f03c;text-underline-offset:3px}
+@media(max-width:480px){.vf-dueno{flex-direction:column;align-items:flex-start;gap:10px}}
 @media(max-width:900px){.vf-ficha{grid-template-columns:1fr;gap:24px;padding:20px}}
 @media(max-width:480px){.codigo-qr{width:48%}.vf-foto{width:48%}.vf-pareja{gap:4%}}
 @media(prefers-reduced-motion:reduce){.codigo-qr::after{display:none}}
@@ -680,3 +707,20 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .vf-ir{display:inline-flex;align-items:center;gap:6px;font:800 13px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#c8f03c;text-decoration:none}
 .vf-ir svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 .vf-ir:hover svg{transform:translateX(3px)}
+
+/* ---------- casillas propias (todas las páginas): cuadro redondeado; al marcar, fondo negro con chulo lima ---------- */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;width:20px;height:20px;margin:0;padding:0;border:2px solid #0b0b0c;border-radius:6px;background:#fff;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s,box-shadow .15s}
+input[type=checkbox]::before{content:"";width:12px;height:12px;background:#c8f03c;clip-path:polygon(12% 50%,0 63%,38% 100%,100% 22%,87% 9%,37% 73%);transform:scale(0);transition:transform .18s cubic-bezier(.2,.9,.3,1.5)}
+input[type=checkbox]:checked{background:#0b0b0c}
+input[type=checkbox]:checked::before{transform:scale(1)}
+input[type=checkbox]:hover:not(:disabled){box-shadow:0 0 0 5px rgba(11,11,12,.07)}
+input[type=checkbox]:focus{outline:none}
+input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(200,240,60,.65)}
+input[type=checkbox]:disabled{opacity:.5;cursor:default}
+input[type=checkbox][aria-invalid=true]{border-color:#c0392b}
+input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;width:20px;height:20px;margin:0;padding:0;border:2px solid #0b0b0c;border-radius:50%;background:#fff;cursor:pointer;transition:box-shadow .15s}
+input[type=radio]::before{content:"";width:10px;height:10px;border-radius:50%;background:#0b0b0c;transform:scale(0);transition:transform .18s cubic-bezier(.2,.9,.3,1.5)}
+input[type=radio]:checked::before{transform:scale(1)}
+input[type=radio]:focus{outline:none}
+input[type=radio]:focus-visible{box-shadow:0 0 0 4px rgba(200,240,60,.65)}
+.interruptor input,.metodos input,.sb-op input{appearance:auto}

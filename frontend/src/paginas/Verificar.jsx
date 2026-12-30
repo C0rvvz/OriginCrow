@@ -15,6 +15,10 @@ const COMERCIAL = {
   NO_DISPONIBLE: "Aún no sale a la venta",
 };
 
+const SIGLA_DOC = { CC: "C.C.", CE: "C.E.", TI: "T.I.", PP: "Pasaporte", NIT: "NIT" };
+// el documento se ve solo a medias: la ficha se puede mostrar o compartir en una captura
+const docOculto = (tipo, numero) => (numero ? `${SIGLA_DOC[tipo] || tipo || "Doc."} •••• ${String(numero).slice(-4)}` : "");
+
 export default function Verificar() {
   const { token } = useParams();
   const codigo = decodeURIComponent(token || "").trim().toUpperCase();
@@ -22,6 +26,7 @@ export default function Verificar() {
   const [r, setR] = useState({ estado: "cargando" });
   const [producto, setProducto] = useState(null);
   const [vinculo, setVinculo] = useState({ estado: "", texto: "" });
+  const [dueno, setDueno] = useState(null); // solo cuando la prenda es del cliente que la mira
 
   useEffect(() => {
     let vivo = true;
@@ -62,6 +67,21 @@ export default function Verificar() {
     }
   };
 
+  // si la prenda es suya, traemos su nombre, documento y la fecha en que la vinculó
+  useEffect(() => {
+    if (!(r.estado === "ok" && r.esMia)) { setDueno(null); return undefined; }
+    let vivo = true;
+    Promise.all([
+      apiClient.get("/api/auth/perfil"),
+      apiClient.get("/api/my-garments").catch(() => ({ data: [] })),
+    ]).then(([perfil, prendas]) => {
+      if (!vivo) return;
+      const mia = (prendas.data || []).find((g) => (g.token || "").toUpperCase() === codigo);
+      setDueno({ nombre: perfil.data.nombre, documento: docOculto(perfil.data.tipoDocumento, perfil.data.numeroDocumento), desde: mia?.fechaVinculacion });
+    }).catch(() => vivo && setDueno({ nombre: sesion?.usuario?.nombre || "" }));
+    return () => { vivo = false; };
+  }, [r.estado, r.esMia, codigo, sesion]);
+
   const p = r.prenda;
 
   return (
@@ -84,8 +104,20 @@ export default function Verificar() {
               <p className="vf-codigo">{codigo}</p>
             </div>
             <div className="datos-ficha vf-datos">
-              {r.esMia && <div className="vf-sellos"><span className="vf-tuya">A TU NOMBRE</span></div>}
               <h2>{p.productoNombre}</h2>
+              {r.esMia && (
+                <div className="vf-dueno">
+                  <span className="vf-tuya">A TU NOMBRE</span>
+                  <div className="vf-dueno-datos">
+                    <b translate="no">{dueno?.nombre || "…"}</b>
+                    <small>
+                      {dueno?.documento || (dueno && <Link to="/cuenta?ver=datos">Agrega tu documento en Mis datos</Link>)}
+                      {dueno?.documento && dueno?.desde ? " · " : ""}
+                      {dueno?.desde ? `Desde el ${fechaCorta(dueno.desde)}` : ""}
+                    </small>
+                  </div>
+                </div>
+              )}
               <dl>
                 <dt>Pieza</dt><dd>N.º {String(p.numeroEdicion ?? "").padStart(2, "0")}{p.productoLimiteUnidades ? ` · edición de ${p.productoLimiteUnidades}` : ""}</dd>
                 <dt>Colección</dt><dd>{p.coleccionNombre}</dd>

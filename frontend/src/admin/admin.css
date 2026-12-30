@@ -229,3 +229,18 @@ h2.sub{font-size:16px;margin:26px 0 10px}
 .paso-robot-volver{display:inline-flex;align-items:center;gap:6px;margin-top:6px;border:0;background:none;font:700 14px var(--sans);color:#ddd;cursor:pointer;padding:6px 10px;border-radius:999px}
 .paso-robot-volver:hover{background:#2c2c2c}
 .paso-robot-volver svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- casillas propias (panel, tema oscuro): cuadro redondeado; al marcar, fondo negro con chulo lima ---------- */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;width:20px;height:20px;margin:0;padding:0;border:2px solid #0b0b0c;border-radius:6px;background:#fff;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s,box-shadow .15s}
+input[type=checkbox]::before{content:"";width:12px;height:12px;background:#c8f03c;clip-path:polygon(12% 50%,0 63%,38% 100%,100% 22%,87% 9%,37% 73%);transform:scale(0);transition:transform .18s cubic-bezier(.2,.9,.3,1.5)}
+input[type=checkbox]:checked{background:#0b0b0c}
+input[type=checkbox]:checked::before{transform:scale(1)}
+input[type=checkbox]:hover:not(:disabled){box-shadow:0 0 0 5px rgba(11,11,12,.07)}
+input[type=checkbox]:focus{outline:none}
+input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(200,240,60,.65)}
+input[type=checkbox]:disabled{opacity:.5;cursor:default}
+input[type=checkbox][aria-invalid=true]{border-color:#c0392b}
+input[type=checkbox]{border-color:#8a8a8a;background:transparent}
+input[type=checkbox]:checked{background:#c8f03c;border-color:#c8f03c}
+input[type=checkbox]:checked::before{background:#0b0b0c}
+input[type=checkbox]:hover:not(:disabled){box-shadow:0 0 0 5px rgba(255,255,255,.08)}
