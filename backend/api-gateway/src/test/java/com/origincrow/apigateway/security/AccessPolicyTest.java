@@ -129,6 +129,14 @@ class AccessPolicyTest {
 
         assertThat(decide(HttpMethod.GET, "/api/orders", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
         assertThat(decide(HttpMethod.GET, "/api/orders", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        // seguimiento del envío y aviso de "no me llegó"
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/tracking", TIENDA)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/tracking", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received", CLIENTE)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received", TIENDA)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received", null)).isEqualTo(AccessPolicy.Decision.UNAUTHENTICATED);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received/resolve", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
+        assertThat(decide(HttpMethod.POST, "/api/orders/4/not-received/resolve", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
         assertThat(decide(HttpMethod.PATCH, "/api/orders/4/status", ADMIN)).isEqualTo(AccessPolicy.Decision.ALLOW);
         assertThat(decide(HttpMethod.PATCH, "/api/orders/4/status", CLIENTE)).isEqualTo(AccessPolicy.Decision.FORBIDDEN);
         assertThat(policy.findRule(HttpMethod.DELETE, "/api/orders/4")).isEmpty();

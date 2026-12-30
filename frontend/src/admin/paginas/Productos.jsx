@@ -72,7 +72,7 @@ function Editor({ producto, alCerrar, alGuardar }) {
 
   const desc = f.precioAnterior && Number(f.precioAnterior) > Number(f.precio) ? Math.round((1 - Number(f.precio) / Number(f.precioAnterior)) * 100) : 0;
   return (
-    <Lateral titulo={producto.nombre} alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={guardando || subiendo}>{guardando ? "Guardando…" : "Guardar cambios"}</button></>}>
+    <Lateral titulo={producto.nombre} alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={guardando || subiendo} aria-busy={guardando}>{guardando ? "Guardando…" : "Guardar cambios"}</button></>}>
       <p className="nota" style={{ marginTop: 0 }}>{producto.categoria} · {producto.collectionNombre} · /prenda/{producto.slug}</p>
       <div className="rejilla-campos">
         <label className="campo"><span>Precio</span><input type="number" min="1" step="100" value={f.precio} onChange={set("precio")} /></label>
@@ -158,7 +158,7 @@ function Nuevo({ disenos, colecciones, inicial, alCerrar, alCrear }) {
   };
 
   return (
-    <Lateral titulo="Nuevo producto" alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={guardando || !aprobados.length}>{guardando ? "Creando…" : "Crear producto"}</button></>}>
+    <Lateral titulo="Nuevo producto" alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={guardando || !aprobados.length} aria-busy={guardando}>{guardando ? "Creando…" : "Crear producto"}</button></>}>
       {!aprobados.length && <Msj tipo="aviso" titulo="No hay diseños aprobados">Aprueba un diseño en Diseños para poder venderlo.</Msj>}
       <label className="campo"><span>Diseño</span><select value={f.designId} onChange={set("designId")}>{aprobados.map((d) => <option key={d.id} value={d.id}>{d.nombre} · {d.collectionNombre}</option>)}</select></label>
       {diseno?.imagenUrl && <img src={rutaFoto(diseno.imagenUrl)} alt="" style={{ width: 120, borderRadius: 6, marginBottom: 12 }} />}

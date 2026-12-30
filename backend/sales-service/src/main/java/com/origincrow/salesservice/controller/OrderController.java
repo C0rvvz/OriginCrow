@@ -4,6 +4,9 @@ import com.origincrow.salesservice.dto.CancelOrderRequest;
 import com.origincrow.salesservice.dto.CreateOrderRequest;
 import com.origincrow.salesservice.dto.OrderResponse;
 import com.origincrow.salesservice.dto.PayOrderRequest;
+import com.origincrow.salesservice.dto.NotReceivedRequest;
+import com.origincrow.salesservice.dto.ResolveClaimRequest;
+import com.origincrow.salesservice.dto.TrackingStepRequest;
 import com.origincrow.salesservice.dto.UpdateOrderStatusRequest;
 import com.origincrow.salesservice.service.interfaces.OrderService;
 import com.origincrow.salesservice.service.order.Requester;
@@ -102,6 +105,35 @@ public class OrderController {
     ) {
         String motivo = request == null ? null : request.motivo();
         return ResponseEntity.ok(orderService.cancelOrder(id, motivo, new Requester(userId, rol)));
+    }
+
+    /** Solo personal (lo controla el API Gateway): marca un paso del envío de un pedido ENVIADO. */
+    @PostMapping("/{id}/tracking")
+    public ResponseEntity<OrderResponse> markTrackingStep(
+            @PathVariable Long id,
+            @Valid @RequestBody TrackingStepRequest request
+    ) {
+        return ResponseEntity.ok(orderService.markTrackingStep(id, request));
+    }
+
+    /** El cliente avisa que su pedido figura entregado pero no le llegó. */
+    @PostMapping("/{id}/not-received")
+    public ResponseEntity<OrderResponse> reportNotReceived(
+            @PathVariable Long id,
+            @Valid @RequestBody NotReceivedRequest request,
+            @RequestHeader(value = USER_ID, required = false) Long userId,
+            @RequestHeader(value = USER_ROLE, required = false) String rol
+    ) {
+        return ResponseEntity.ok(orderService.reportNotReceived(id, request.motivo(), new Requester(userId, rol)));
+    }
+
+    /** Solo personal (lo controla el API Gateway): responde y cierra el aviso de "no me llegó". */
+    @PostMapping("/{id}/not-received/resolve")
+    public ResponseEntity<OrderResponse> resolveNotReceived(
+            @PathVariable Long id,
+            @Valid @RequestBody ResolveClaimRequest request
+    ) {
+        return ResponseEntity.ok(orderService.resolveNotReceived(id, request.respuesta()));
     }
 
     /** Solo personal (lo controla el API Gateway): ENVIADO o ENTREGADO. */

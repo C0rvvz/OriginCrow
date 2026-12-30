@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import cssAdmin from "./admin.css?inline";
 import { useEstilos } from "../lib/estilos";
+import { iniciarCargaImagenes } from "../lib/cargaImagenes";
 import { useSesion } from "../contexto/SesionContext";
 import { AvisosProvider, Msj } from "./ui/ui";
 import { mensajeDeError, nombreRol, puede } from "./api";
@@ -116,7 +117,7 @@ function Entrar() {
         {!error && motivo === "inactividad" && <Msj tipo="aviso">Cerramos tu sesión por 2 minutos sin uso. Vuelve a entrar.</Msj>}
         {!error && motivo === "sesion" && <Msj tipo="aviso">Tu sesión se cerró porque se inició en otro dispositivo o la cerró un administrador.</Msj>}
         {error && <Msj tipo="mal">{error}</Msj>}
-        <button className="b azul" style={{ width: "100%", minHeight: 40 }} disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
+        <button className="b azul" style={{ width: "100%", minHeight: 40 }} disabled={enviando} aria-busy={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
         <p className="nota" style={{ textAlign: "center", marginTop: 14 }}><Link to="/">Ir a la tienda</Link></p>
       </form>
       )}
@@ -127,6 +128,8 @@ function Entrar() {
 function Marco() {
   // los estilos del panel no se cargan en el estudio, que trae los suyos (sus clases se llaman igual)
   useEstilos("css-admin", cssAdmin);
+  // fotos del panel: bloque gris con destello mientras cargan (igual que en la tienda)
+  useEffect(() => iniciarCargaImagenes(document.body), []);
   const { usuario, salir } = useSesion();
   const ubicacion = useLocation();
   const [abierto, setAbierto] = useState(false);

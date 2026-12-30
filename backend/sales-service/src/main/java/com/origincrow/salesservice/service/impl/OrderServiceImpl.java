@@ -9,6 +9,7 @@ import com.origincrow.salesservice.dto.CreateOrderRequest;
 import com.origincrow.salesservice.dto.OrderItemResponse;
 import com.origincrow.salesservice.dto.OrderResponse;
 import com.origincrow.salesservice.dto.PayOrderRequest;
+import com.origincrow.salesservice.dto.TrackingStepRequest;
 import com.origincrow.salesservice.dto.UpdateOrderStatusRequest;
 import com.origincrow.salesservice.entity.CustomerOrder;
 import com.origincrow.salesservice.entity.OrderItem;
@@ -35,6 +36,7 @@ import java.util.UUID;
 
 import static com.origincrow.salesservice.entity.OrderStates.ALL;
 import static com.origincrow.salesservice.entity.OrderStates.CANCELADO;
+import static com.origincrow.salesservice.entity.OrderStates.DIAS_PARA_RECLAMAR;
 import static com.origincrow.salesservice.entity.OrderStates.ENTREGADO;
 import static com.origincrow.salesservice.entity.OrderStates.ENVIADO;
 import static com.origincrow.salesservice.entity.OrderStates.ITEM_LIBERADA;
@@ -42,7 +44,10 @@ import static com.origincrow.salesservice.entity.OrderStates.ITEM_RESERVADA;
 import static com.origincrow.salesservice.entity.OrderStates.ITEM_REVISAR;
 import static com.origincrow.salesservice.entity.OrderStates.ITEM_VENDIDA;
 import static com.origincrow.salesservice.entity.OrderStates.PAGADO;
+import static com.origincrow.salesservice.entity.OrderStates.PASOS_ENVIO;
 import static com.origincrow.salesservice.entity.OrderStates.PENDIENTE_PAGO;
+import static com.origincrow.salesservice.entity.OrderStates.RECLAMO_ABIERTO;
+import static com.origincrow.salesservice.entity.OrderStates.RECLAMO_RESUELTO;
 
 /**
  * Pedidos de la tienda online (compra en modo sandbox).
@@ -392,6 +397,9 @@ public class OrderServiceImpl implements OrderService {
             o.setTelefono("-");
             o.setDireccionEnvio(DATO_ELIMINADO);
             o.setNotas(null);
+            o.setNotaEnvio(null);
+            o.setReclamoMotivo(null);
+            o.setReclamoRespuesta(null);
             o.setFechaActualizacion(ahora);
             orderRepository.save(o);
         }
@@ -473,6 +481,84 @@ public class OrderServiceImpl implements OrderService {
         }
 
         throw new BusinessException("Estado no válido para el envío: " + nuevo + ". Usa ENVIADO o ENTREGADO");
+    }
+
+    // =====================================================================================
+    // Seguimiento del envío y reclamo "no me llegó"
+    // =====================================================================================
+
+    @Override
+    public OrderResponse markTrackingStep(Long id, TrackingStepRequest request) {
+        String paso = normalize(request.paso());
+        int indice = PASOS_ENVIO.indexOf(paso);
+        if (indice < 0) {
+            throw new BusinessException("Paso no válido: " + paso + ". Usa " + String.join(", ", PASOS_ENVIO));
+        }
+
+        CustomerOrder order = load(id);
+        if (!ENVIADO.equals(order.getEstado())) {
+            throw new BusinessException("Solo se marcan pasos del envío en un pedido ENVIADO (estado actual: "
+                    + order.getEstado() + ")");
+        }
+
+        // marcar un paso completa también los anteriores que el equipo no alcanzó a marcar
+        LocalDateTime now = now();
+        if (order.getFechaRecogido() == null) order.setFechaRecogido(now);
+        if (indice >= 1 && order.getFechaEnCamino() == null) order.setFechaEnCamino(now);
+        if (indice >= 2 && order.getFechaEnCiudad() == null) order.setFechaEnCiudad(now);
+        if (indice >= 3 && order.getFechaEnReparto() == null) order.setFechaEnReparto(now);
+        order.setNotaEnvio(truncate(blankToNull(request.nota()), 200));
+        order.setFechaActualizacion(now);
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    @Override
+    public OrderResponse reportNotReceived(Long id, String motivo, Requester requester) {
+        CustomerOrder order = load(id);
+        // solo el dueño; a los demás, "no encontrado" para no revelar que el pedido existe
+        if (!requester.owns(order.getCustomerId())) {
+            throw new ResourceNotFoundException("Pedido no encontrado");
+        }
+        if (!ENTREGADO.equals(order.getEstado())) {
+            throw new BusinessException("Solo puedes avisar esto en un pedido que figura como entregado");
+        }
+        if (RECLAMO_ABIERTO.equals(order.getReclamoEstado())) {
+            throw new BusinessException("Ya nos avisaste y lo estamos revisando. Te respondemos aquí mismo.");
+        }
+        if (!dentroDelPlazo(order)) {
+            throw new BusinessException("Pasaron más de " + DIAS_PARA_RECLAMAR
+                    + " días desde la entrega. Escríbenos por WhatsApp y lo revisamos.");
+        }
+
+        LocalDateTime now = now();
+        order.setReclamoEstado(RECLAMO_ABIERTO);
+        order.setReclamoMotivo(truncate(motivo.trim(), 500));
+        order.setFechaReclamo(now);
+        order.setReclamoRespuesta(null);
+        order.setFechaReclamoResuelto(null);
+        order.setFechaActualizacion(now);
+        log.info("Pedido {}: el cliente avisa que no lo recibió", id);
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    @Override
+    public OrderResponse resolveNotReceived(Long id, String respuesta) {
+        CustomerOrder order = load(id);
+        if (!RECLAMO_ABIERTO.equals(order.getReclamoEstado())) {
+            throw new BusinessException("Este pedido no tiene un aviso de \"no me llegó\" pendiente");
+        }
+        LocalDateTime now = now();
+        order.setReclamoEstado(RECLAMO_RESUELTO);
+        order.setReclamoRespuesta(truncate(respuesta.trim(), 500));
+        order.setFechaReclamoResuelto(now);
+        order.setFechaActualizacion(now);
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    /** El aviso de "no me llegó" se acepta hasta DIAS_PARA_RECLAMAR días después de la entrega. */
+    private boolean dentroDelPlazo(CustomerOrder order) {
+        return order.getFechaEntrega() != null
+                && !now().isAfter(order.getFechaEntrega().plusDays(DIAS_PARA_RECLAMAR));
     }
 
     private void requireState(CustomerOrder order, String requerido, String destino) {
@@ -710,7 +796,18 @@ public class OrderServiceImpl implements OrderService {
                 order.getCupon(),
                 PENDIENTE_PAGO.equals(order.getEstado()) && order.getFechaExpiracion() != null
                         ? Math.max(0, java.time.Duration.between(now(), order.getFechaExpiracion()).getSeconds())
-                        : null
+                        : null,
+                order.getFechaRecogido(),
+                order.getFechaEnCamino(),
+                order.getFechaEnCiudad(),
+                order.getFechaEnReparto(),
+                order.getNotaEnvio(),
+                order.getReclamoEstado(),
+                order.getReclamoMotivo(),
+                order.getFechaReclamo(),
+                order.getReclamoRespuesta(),
+                order.getFechaReclamoResuelto(),
+                ENTREGADO.equals(order.getEstado()) && !RECLAMO_ABIERTO.equals(order.getReclamoEstado()) && dentroDelPlazo(order)
         );
     }
 }

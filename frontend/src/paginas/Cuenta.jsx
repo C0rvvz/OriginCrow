@@ -11,7 +11,7 @@ import apiClient, { mensajeDeError } from "../api/apiClient";
 import EscanerQR from "../componentes/EscanerQR";
 import { fotoDe, productosPorId } from "../api/tienda";
 import { guardarSesion } from "../lib/sesion";
-import { ESTADOS_PEDIDO, fechaCorta, fechaHora, pesos } from "../lib/formato";
+import { ESTADOS_PEDIDO, fechaCorta, fechaHora, pesos, refPedido, tituloPedido } from "../lib/formato";
 import { AVISO_ELIMINADA, Actividad, Direcciones, MisDatos, Privacidad, Sesiones, usePerfil } from "./cuenta/Perfil";
 
 // límites fijos para que la validación no se vuelva lenta con textos raros (ReDoS)
@@ -65,7 +65,7 @@ function Recuperar({ correoInicial, alVolver }) {
             <small id="e-correo-rec">{error}</small>
           </div>
           <Captcha ref={refCaptcha} alCambiar={(c) => { setCaptcha(c); if (c.token) setErrCaptcha(""); }} error={errCaptcha} />
-          <button className="btn negro ancho" disabled={enviando}>{enviando ? "UN MOMENTO…" : "ENVIAR ENLACE"}</button>
+          <button className="btn negro ancho" disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "ENVIAR ENLACE"}</button>
           <button type="button" className="volver-entrar" onClick={alVolver}>Volver a iniciar sesión</button>
         </>
       )}
@@ -193,7 +193,7 @@ function Acceso() {
           </div>
         )}
         {error && <Mensaje tipo="mal">{error}</Mensaje>}
-        <button className="btn negro ancho" disabled={enviando}>
+        <button className="btn negro ancho" disabled={enviando} aria-busy={enviando}>
           {enviando ? "UN MOMENTO…" : modo === "registro" ? "CREAR CUENTA" : "ENTRAR"}
         </button>
         <BotonesSociales
@@ -242,8 +242,8 @@ function Pedidos({ productos }) {
                 })}
               </div>
               <div className="dato">
-                <b>Pedido #{p.id}</b>
-                <small>{fechaCorta(p.fechaCreacion)} · {p.items.length} {p.items.length === 1 ? "prenda" : "prendas"}</small>
+                <b>{tituloPedido(p)}</b>
+                <small><span translate="no">Ref. {refPedido(p)}</span> · {fechaCorta(p.fechaCreacion)}</small>
               </div>
               <span className={"etiqueta-estado est-" + estado.clase}>{estado.texto}</span>
               <b className="monto">{pesos(p.total)}</b>
@@ -298,7 +298,7 @@ function MisPrendas({ productos }) {
         <label htmlFor="codigoVincular" className="sr-only">Código de la prenda</label>
         <div className="vincular-fila">
           <input id="codigoVincular" translate="no" value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="OC-2026-0007-B04D" autoComplete="off" spellCheck="false" />
-          <button className="btn negro" disabled={vinculo.estado === "cargando"}>{vinculo.estado === "cargando" ? "VINCULANDO…" : "VINCULAR"}</button>
+          <button className="btn negro" disabled={vinculo.estado === "cargando"} aria-busy={vinculo.estado === "cargando"}>{vinculo.estado === "cargando" ? "VINCULANDO…" : "VINCULAR"}</button>
         </div>
         {vinculo.texto && <Mensaje tipo={vinculo.estado === "ok" ? "ok" : "mal"}>{vinculo.texto}</Mensaje>}
         <Link className="vincular-ayuda" to="/#verificar">¿Necesitas ayuda? Mira dónde está el QR y cómo funciona</Link>
@@ -432,7 +432,7 @@ function CambiarClave() {
       <CampoClave id="clave-nueva" etiqueta="Contraseña nueva" valor={d.nueva} alCambiar={cambiar("nueva")} autoComplete="new-password" error={err.nueva} ayuda="Mínimo 8 caracteres." />
       <CampoClave id="clave-repetir" etiqueta="Repite la contraseña nueva" valor={d.repetir} alCambiar={cambiar("repetir")} autoComplete="new-password" error={err.repetir} />
       {msj && <Mensaje tipo={msj.tipo}>{msj.t}</Mensaje>}
-      <button className="btn negro ancho" disabled={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CONTRASEÑA"}</button>
+      <button className="btn negro ancho" disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CONTRASEÑA"}</button>
     </form>
   );
 }

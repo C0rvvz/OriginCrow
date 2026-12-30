@@ -158,9 +158,12 @@ export async function productosPorId() {
   }
 }
 
+/** Mientras no se sabe qué foto va (o no llegó): bloque gris con destello, no el dibujo del cuervo. */
+export const FOTO_ESPERA = "/img/espera.svg";
+
 /** Dirección de una foto: nombre del catálogo (n/duelo-frente) o imagen subida desde el panel (/api/files/...). */
 export function rutaFoto(nombre) {
-  if (!nombre) return "/img/cuervo-negro.webp";
+  if (!nombre) return FOTO_ESPERA;
   return nombre.startsWith("/") || nombre.startsWith("data:") || /^https?:\/\//.test(nombre) ? nombre : `/img/${nombre}.webp`;
 }
 
@@ -169,5 +172,5 @@ export function fotoDe(slug, mediaTexto) {
   const media = leerMedia(mediaTexto);
   if (Array.isArray(media.fotos) && media.fotos[0]) return rutaFoto(media.fotos[0]);
   const local = porSlug.get(slug);
-  return local ? rutaFoto(local.fotos[0]) : "/img/cuervo-negro.webp";
+  return local ? rutaFoto(local.fotos[0]) : FOTO_ESPERA;
 }

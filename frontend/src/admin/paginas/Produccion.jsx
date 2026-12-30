@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useSesion } from "../../contexto/SesionContext";
 import { crear, cambiar, enLote, leer, mensajeDeError, nombreUbicacion, puede } from "../api";
 import { Cargando, Chip, Confirmar, Lateral, Msj, Vacio, fecha, useAvisos, useDatos } from "../ui/ui";
-import { fotoDe, rutaFoto } from "../../api/tienda";
+import { fotoDe, rutaFoto, FOTO_ESPERA } from "../../api/tienda";
 
 const JUEGOS_TALLAS = { ropa: ["S", "M", "L", "XL", "XXL"], unica: ["Única"], gorras: ["S/M", "L/XL"] };
 const PUNTOS = [["tallaCorrecta", "Talla"], ["colorCorrecto", "Color"], ["disenoCorrecto", "Diseño"], ["estampadoCorrecto", "Estampado"], ["acabadoCorrecto", "Acabado"], ["qrFunciona", "QR"]];
@@ -65,7 +65,7 @@ function NuevoLote({ productos, usuario, alCerrar, alCrear }) {
   };
 
   return (
-    <Lateral titulo="Nuevo lote de producción" alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={enviando || !total}>{enviando ? "Creando…" : `Crear lote · ${total} prendas`}</button></>}>
+    <Lateral titulo="Nuevo lote de producción" alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={enviando || !total} aria-busy={enviando}>{enviando ? "Creando…" : `Crear lote · ${total} prendas`}</button></>}>
       {!activos.length && <Msj tipo="aviso" titulo="No hay productos activos">Crea un producto desde un diseño aprobado.</Msj>}
       <label className="campo"><span>Producto</span>
         <select value={productId} onChange={(e) => { setProductId(e.target.value); const p = activos.find((x) => String(x.id) === e.target.value); setJuego(p?.categoria === "Headwear" ? "gorras" : "ropa"); }}>
@@ -218,7 +218,7 @@ export default function Produccion() {
         const c = contar(l.unidades, datos.pasos, datos.qrs);
         const pct = (n) => (c.total ? Math.round((n / c.total) * 100) : 0);
         const enMarcha = trabajo?.lote === l.id;
-        const foto = d?.imagenUrl ? rutaFoto(d.imagenUrl) : p ? fotoDe(p.slug, p.media) : "/img/cuervo-negro.webp";
+        const foto = d?.imagenUrl ? rutaFoto(d.imagenUrl) : p ? fotoDe(p.slug, p.media) : FOTO_ESPERA;
         return (
           <article key={l.id} className="lote">
             <img src={foto} alt="" />

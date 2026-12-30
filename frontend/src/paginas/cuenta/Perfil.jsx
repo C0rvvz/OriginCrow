@@ -194,7 +194,7 @@ export function MisDatos({ perfil, alGuardar }) {
 
       {msj && <Mensaje tipo={msj.tipo}>{msj.t}</Mensaje>}
       {guardado > 0 && <AvisoFlotante key={guardado} titulo="Guardado" alCerrar={cerrarGuardado}>Tus datos quedaron actualizados.</AvisoFlotante>}
-      <button className="btn negro" disabled={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CAMBIOS"}</button>
+      <button className="btn negro" disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CAMBIOS"}</button>
       {perfil.fechaRegistro && <p className="perfil-desde">Parte de Origin Crow desde el {fechaCorta(perfil.fechaRegistro)}.</p>}
     </form>
   );
@@ -290,7 +290,7 @@ function FormDireccion({ inicial, alGuardar, alCancelar }) {
       </div>
       {error && <Mensaje tipo="mal">{error}</Mensaje>}
       <div className="fila-botones">
-        <button className="btn negro" disabled={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR DIRECCIÓN"}</button>
+        <button className="btn negro" disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR DIRECCIÓN"}</button>
         <button type="button" className="btn linea" onClick={alCancelar}>CANCELAR</button>
       </div>
     </form>
@@ -380,7 +380,7 @@ export function Sesiones() {
       <h2>Sesiones</h2>
       <p className="ayuda-form">¿Entraste en un computador prestado o perdiste el celular? Cierra la sesión en todos lados.</p>
       {msj && <Mensaje tipo={msj.tipo}>{msj.t}</Mensaje>}
-      <button className="btn linea" onClick={cerrarTodas} disabled={enviando}>{enviando ? "UN MOMENTO…" : "CERRAR SESIÓN EN LOS DEMÁS DISPOSITIVOS"}</button>
+      <button className="btn linea" onClick={cerrarTodas} disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "CERRAR SESIÓN EN LOS DEMÁS DISPOSITIVOS"}</button>
     </div>
   );
 }
@@ -456,8 +456,8 @@ function DescargarDatos() {
     <div className="tarjeta-form">
       <h2>Descargar mis datos</h2>
       <p className="ayuda-form">Un PDF fácil de leer con tu perfil, direcciones, pedidos, prendas vinculadas, prendas escaneadas y la actividad de tu cuenta.</p>
-      {estado && <Mensaje tipo={estado.tipo}>{estado.t}</Mensaje>}
-      <button className="btn linea" onClick={bajar}>DESCARGAR PDF</button>
+      {estado && estado.tipo !== "info" && <Mensaje tipo={estado.tipo}>{estado.t}</Mensaje>}
+      <button className="btn linea" onClick={bajar} disabled={estado?.tipo === "info"} aria-busy={estado?.tipo === "info"}>{estado?.tipo === "info" ? "PREPARANDO EL PDF…" : "DESCARGAR PDF"}</button>
     </div>
   );
 }
@@ -522,7 +522,7 @@ function EliminarCuenta({ perfil }) {
           </Campo>
           {error && <Mensaje tipo="mal">{error}</Mensaje>}
           <div className="fila-botones">
-            <button className="btn peligro" disabled={enviando}>{enviando ? "ELIMINANDO…" : "ELIMINAR MI CUENTA"}</button>
+            <button className="btn peligro" disabled={enviando} aria-busy={enviando}>{enviando ? "ELIMINANDO…" : "ELIMINAR MI CUENTA"}</button>
             <button type="button" className="btn linea" onClick={() => { setAbierto(false); setD({ confirmacion: "", palabra: "", motivo: "" }); setErr({}); setError(""); }}>MEJOR NO</button>
           </div>
         </form>

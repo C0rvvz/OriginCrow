@@ -209,6 +209,9 @@ public class PerfilService {
 
     // ---------------------------------------------------------------- portabilidad
 
+    /** Eventos de seguridad que van en la descarga: los más recientes, para que el PDF siga siendo legible. */
+    public static final int ACTIVIDAD_EN_DESCARGA = 50;
+
     /** Copia de los datos que guarda auth-service (pedidos, prendas y escaneos los suma la tienda). */
     public Map<String, Object> exportar(String correo, String rol) {
         AppUser u = usuario(correo);
@@ -217,7 +220,7 @@ public class PerfilService {
         datos.put("responsable", "Origin Crow");
         datos.put("perfil", respuesta(u, rol));
         datos.put("direcciones", direcciones(correo));
-        datos.put("actividadDeSeguridad", actividad(correo, 100));
+        datos.put("actividadDeSeguridad", actividad(correo, ACTIVIDAD_EN_DESCARGA));
         return datos;
     }
 

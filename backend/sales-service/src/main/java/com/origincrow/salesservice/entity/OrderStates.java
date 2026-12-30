@@ -1,5 +1,6 @@
 package com.origincrow.salesservice.entity;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -25,6 +26,15 @@ public final class OrderStates {
     public static final String CANCELADO = "CANCELADO";
 
     public static final Set<String> ALL = Set.of(PENDIENTE_PAGO, PAGADO, ENVIADO, ENTREGADO, CANCELADO);
+
+    /** Pasos del envío, en orden, que el equipo marca mientras el pedido está ENVIADO. */
+    public static final List<String> PASOS_ENVIO = List.of("RECOGIDO", "EN_CAMINO", "EN_CIUDAD", "EN_REPARTO");
+
+    public static final String RECLAMO_ABIERTO = "ABIERTO";
+    public static final String RECLAMO_RESUELTO = "RESUELTO";
+
+    /** Días después de la entrega en que el cliente puede avisar que no le llegó. */
+    public static final int DIAS_PARA_RECLAMAR = 15;
 
     public static final String ITEM_RESERVADA = "RESERVADA";
     public static final String ITEM_VENDIDA = "VENDIDA";

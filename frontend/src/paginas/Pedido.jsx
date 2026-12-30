@@ -4,7 +4,7 @@ import Marco, { Mensaje } from "../componentes/Marco";
 import { useSesion } from "../contexto/SesionContext";
 import apiClient, { mensajeDeError } from "../api/apiClient";
 import { fotoDe, productosPorId } from "../api/tienda";
-import { ESTADOS_PEDIDO, METODOS_PAGO, fechaCorta, pesos } from "../lib/formato";
+import { ESTADOS_PEDIDO, METODOS_PAGO, fechaCorta, fechaHora, pesos, refPedido, tituloPedido } from "../lib/formato";
 import { PasoRobot, useCaptchaActivo } from "../componentes/Captcha";
 
 function Cuenta({ segundos, alTerminar }) {
@@ -132,8 +132,8 @@ export default function Pedido() {
       <section className="wrap pedido">
         <div className="pagar-cabeza">
           <p className="sobre">{pendiente ? "PASO 2 DE 2 · PAGO" : "MI PEDIDO"}</p>
-          <h1 className="titulo">Pedido #{pedido.id}</h1>
-          <p className="bajada">{fechaCorta(pedido.fechaCreacion)} · <span className={"etiqueta-estado est-" + estado.clase}>{estado.texto}</span></p>
+          <h1 className="titulo">{tituloPedido(pedido)}</h1>
+          <p className="bajada"><span className="ref-pedido" translate="no">Ref. {refPedido(pedido)}</span> · {fechaCorta(pedido.fechaCreacion)} · <span className={"etiqueta-estado est-" + estado.clase}>{estado.texto}</span></p>
         </div>
         {aviso && <Mensaje tipo={aviso.tipo} titulo={aviso.titulo}>{aviso.texto}</Mensaje>}
         <div className="pagar-grid">
@@ -179,7 +179,7 @@ export default function Pedido() {
                     </label>
                   </div>
                 </fieldset>
-                <button className="btn negro ancho" disabled={!!accion}>{accion === "pagando" ? "PROCESANDO…" : `PAGAR ${pesos(pedido.total)}`}</button>
+                <button className="btn negro ancho" disabled={!!accion} aria-busy={accion === "pagando"}>{accion === "pagando" ? "PROCESANDO…" : `PAGAR ${pesos(pedido.total)}`}</button>
                 {!confirmar && <button type="button" className="btn linea peligro-linea ancho cancelar-pedido" onClick={() => setConfirmar(true)} disabled={!!accion}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>CANCELAR PEDIDO</button>}
                 {confirmar && (
                   <div className="confirmar" role="alertdialog" aria-label="Confirmar cancelación">
@@ -192,7 +192,7 @@ export default function Pedido() {
                 )}
               </form>
             )}
-            {!pendiente && <EstadoPedido pedido={pedido} />}
+            {!pendiente && <EstadoPedido pedido={pedido} alCambiar={setPedido} />}
           </div>
           <aside className="resumen-pedido" aria-label="Prendas del pedido">
             <h2>PRENDAS <sup>{pedido.items.length}</sup></h2>
@@ -239,7 +239,97 @@ const nombreMetodo = (m) => (METODOS_PAGO.find(([v]) => v === m) || [m, m])[1];
 // el motivo que guarda el servidor dice "sandbox"; para el cliente es el pago de prueba
 const motivoLegible = (m) => (m || "").replace(/\s*\(sandbox\)/i, " (pago de prueba)");
 
-function EstadoPedido({ pedido }) {
+/* Detalle del envío: lo marca el equipo paso a paso mientras el pedido va en camino */
+const PASOS_ENVIO = [
+  ["fechaEnvio", "Salió de nuestra bodega"],
+  ["fechaRecogido", "Lo recogió la transportadora"],
+  ["fechaEnCamino", "En camino"],
+  ["fechaEnCiudad", "Llegó a tu ciudad"],
+  ["fechaEnReparto", "Salió a reparto: llega hoy"],
+];
+
+function DetalleEnvio({ pedido }) {
+  const ultimo = PASOS_ENVIO.reduce((u, [k], i) => (pedido[k] ? i : u), -1);
+  return (
+    <section className="envio-linea" aria-label="Detalle del envío">
+      <h3>Detalle del envío</h3>
+      <ol>
+        {PASOS_ENVIO.map(([k, nombre], i) => {
+          const hecho = !!pedido[k];
+          return (
+            <li key={k} className={(hecho ? "hecho" : "") + (i === ultimo ? " actual" : "")} aria-current={i === ultimo ? "step" : undefined}>
+              <span className="marca" aria-hidden="true" />
+              <div>
+                <b>{nombre}</b>
+                <small>{hecho ? fechaHora(pedido[k]) : "Pendiente"}</small>
+                {i === ultimo && pedido.notaEnvio && <p className="nota-envio">{pedido.notaEnvio}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/* Pedido que figura entregado: si no llegó, el cliente avisa y ve aquí la respuesta del equipo */
+function NoMeLlego({ pedido, alCambiar }) {
+  const [abierto, setAbierto] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const enviar = async (e) => {
+    e.preventDefault();
+    if (motivo.trim().length < 10) { setError("Cuéntanos un poco más (mínimo 10 caracteres)."); return; }
+    setEnviando(true);
+    setError("");
+    try {
+      const r = await apiClient.post(`/api/orders/${pedido.id}/not-received`, { motivo: motivo.trim() });
+      alCambiar(r.data);
+      setAbierto(false);
+      setMotivo("");
+    } catch (er) {
+      setError(mensajeDeError(er, "No pudimos enviar tu aviso."));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <div className="no-llego">
+      {pedido.reclamoEstado === "ABIERTO" && (
+        <Mensaje tipo="aviso" titulo="Estamos revisando tu aviso">
+          Nos contaste el {fechaHora(pedido.fechaReclamo)} que no te llegó. Lo revisamos con la transportadora y te respondemos aquí mismo.
+        </Mensaje>
+      )}
+      {pedido.reclamoEstado === "RESUELTO" && (
+        <Mensaje tipo="info" titulo="Te respondimos">
+          {pedido.reclamoRespuesta}
+        </Mensaje>
+      )}
+      {pedido.puedeReclamar && !abierto && (
+        <button type="button" className="no-llego-btn" onClick={() => setAbierto(true)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg>
+          {pedido.reclamoEstado === "RESUELTO" ? "¿Sigue sin llegar? Avísanos otra vez" : "¿Figura entregado y no te llegó? Avísanos"}
+        </button>
+      )}
+      {abierto && (
+        <form className="no-llego-form" onSubmit={enviar} noValidate>
+          <label htmlFor="motivo-no-llego"><b>Cuéntanos qué pasó</b><small>Por ejemplo: nadie llamó, en portería no hay nada, llegó otro paquete…</small></label>
+          <textarea id="motivo-no-llego" rows={3} maxLength={500} value={motivo} onChange={(e) => { setMotivo(e.target.value); setError(""); }}
+            aria-invalid={!!error} aria-describedby="e-motivo-no-llego" autoFocus />
+          <small id="e-motivo-no-llego" className="err">{error}</small>
+          <div className="fila-btns">
+            <button className="btn peligro" disabled={enviando} aria-busy={enviando}>{enviando ? "ENVIANDO…" : "ENVIAR AVISO"}</button>
+            <button type="button" className="btn linea" onClick={() => { setAbierto(false); setError(""); }}>CANCELAR</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function EstadoPedido({ pedido, alCambiar }) {
   const aviso = AVISO_ESTADO[pedido.estado] || { titulo: "Estado del pedido", texto: "", clase: "info" };
   const cancelado = pedido.estado === "CANCELADO";
   const actual = PASOS.findIndex(([e]) => e === pedido.estado);
@@ -266,6 +356,9 @@ function EstadoPedido({ pedido }) {
           );
         })}
       </ol>
+
+      {pedido.estado === "ENVIADO" && <DetalleEnvio pedido={pedido} />}
+      {pedido.estado === "ENTREGADO" && <NoMeLlego pedido={pedido} alCambiar={alCambiar} />}
 
       <div className="envio-bloques">
         <section className="envio-bloque">

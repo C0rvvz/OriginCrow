@@ -88,7 +88,7 @@ export default function EscanerQR({ alLeer, alCerrar, titulo = "Escanea el QR de
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
-        <div className={"escaner-visor" + (estado === "leyendo" || estado === "otro" ? " activo" : "")}>
+        <div className={"escaner-visor" + (estado === "leyendo" || estado === "otro" ? " activo" : "") + (estado === "abriendo" ? " esperando" : "")}>
           <video ref={video} playsInline muted />
           <span className="esq e1" /><span className="esq e2" /><span className="esq e3" /><span className="esq e4" />
           {(estado === "leyendo" || estado === "otro") && <span className="escaner-linea" aria-hidden="true" />}

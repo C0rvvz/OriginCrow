@@ -68,8 +68,7 @@ const Captcha = forwardRef(function Captcha({ alCambiar, error, tema = "light" }
   if (estado === "apagado") return null;
   return (
     <div className={"campo-captcha" + (error ? " con-error" : "")}>
-      <div ref={caja} className="captcha-caja" aria-label="Verificación de que no eres un robot" />
-      {estado === "cargando" && <p className="captcha-nota">Cargando la verificación…</p>}
+      <div ref={caja} className={"captcha-caja" + (estado === "cargando" ? " esperando" : "")} aria-label="Verificación de que no eres un robot" aria-busy={estado === "cargando"} />
       {estado === "sin-red" && <p className="captcha-nota">No pudimos cargar la verificación. Revisa tu conexión y recarga la página.</p>}
       {error && <small role="alert">{error}</small>}
     </div>

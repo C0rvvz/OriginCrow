@@ -3,7 +3,7 @@
  * con su perfil, direcciones, pedidos, prendas, escaneos y la actividad de su cuenta.
  * jsPDF se carga solo al pedir la descarga, para no hacer más pesada la página.
  */
-import { ESTADOS_PEDIDO, METODOS_PAGO, pesos } from "./formato";
+import { ESTADOS_PEDIDO, METODOS_PAGO, pesos, refPedido } from "./formato";
 import { AJUSTES_GORRA, TALLAS_GORRA, TIPOS_DOCUMENTO } from "./colombia";
 import { EVENTOS, navegador } from "./actividad";
 
@@ -189,16 +189,16 @@ export async function descargarPdfDatos({ datos, pedidos = [], prendas = [], esc
   titulo("Tus pedidos", pedidos.length);
   if (!pedidos.length) vacio("Aún no tienes pedidos.");
   else tabla({
-    head: [["N.º", "Fecha", "Estado", "Prendas", "Pago", "Total"]],
+    head: [["Referencia", "Fecha", "Estado", "Prendas", "Pago", "Total"]],
     body: pedidos.map((o) => [
-      `#${o.id}`,
+      refPedido(o),
       fecha(o.fechaCreacion),
       (ESTADOS_PEDIDO[o.estado] || { texto: o.estado }).texto + (o.numeroGuia ? `\nGuía ${o.numeroGuia}` : ""),
       (o.items || []).map((i) => [i.nombreProducto, i.talla, i.color].filter(Boolean).join(" · ")).join("\n"),
       METODO[o.metodoPago] || o.metodoPago || "",
       pesos(o.total),
     ]),
-    columnStyles: { 0: { cellWidth: 14, fontStyle: "bold" }, 1: { cellWidth: 26 }, 2: { cellWidth: 28 }, 4: { cellWidth: 20 }, 5: { cellWidth: 24, halign: "right", fontStyle: "bold" } },
+    columnStyles: { 0: { cellWidth: 27, fontStyle: "bold" }, 1: { cellWidth: 22 }, 2: { cellWidth: 28 }, 4: { cellWidth: 20 }, 5: { cellWidth: 24, halign: "right", fontStyle: "bold" } },
   });
 
   // ---------- prendas vinculadas
@@ -228,6 +228,12 @@ export async function descargarPdfDatos({ datos, pedidos = [], prendas = [], esc
   // ---------- actividad
   const act = datos.actividadDeSeguridad || [];
   titulo("Actividad de tu cuenta", act.length);
+  // la actividad se guarda 90 días y en la descarga van solo los eventos más recientes
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(...GRIS);
+  doc.text("Se muestran los últimos 50 eventos. Guardamos la actividad 90 días y luego se borra.", MARGEN, y + 1);
+  y += 6;
   if (!act.length) vacio("No hay actividad registrada.");
   else tabla({
     head: [["Fecha", "Qué pasó", "Dispositivo", "IP"]],

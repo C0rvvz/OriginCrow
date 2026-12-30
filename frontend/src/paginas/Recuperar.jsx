@@ -58,7 +58,7 @@ export default function Recuperar() {
             <CampoClave id="nueva" etiqueta="Contraseña nueva" valor={d.nueva} alCambiar={cambiar("nueva")} autoComplete="new-password" error={err.nueva} ayuda="Mínimo 8 caracteres." />
             <CampoClave id="repetir" etiqueta="Repite la contraseña" valor={d.repetir} alCambiar={cambiar("repetir")} autoComplete="new-password" error={err.repetir} />
             {error && <Mensaje tipo="mal">{error} <Link to="/cuenta?modo=recuperar">Pedir otro enlace</Link></Mensaje>}
-            <button className="btn negro ancho" disabled={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CONTRASEÑA"}</button>
+            <button className="btn negro ancho" disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "GUARDAR CONTRASEÑA"}</button>
           </form>
         )}
       </section>

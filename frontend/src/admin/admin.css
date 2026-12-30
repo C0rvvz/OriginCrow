@@ -192,7 +192,7 @@ table.tabla{width:100%;border-collapse:collapse;font-size:13.5px}
 .etiqueta-qr img{width:150px;height:150px;image-rendering:pixelated}
 .etiqueta-qr b{font:900 12px var(--sans);letter-spacing:.06em}
 .etiqueta-qr small{font-size:11px;color:#444}
-.etiqueta-qr .vacio-qr{width:150px;height:150px;background:#eee;display:grid;place-items:center;color:#888;font-size:12px}
+.etiqueta-qr .vacio-qr{width:150px;height:150px;background:#e6e4e0;border-radius:4px}
 @media print{
   body{background:#fff}
   .adm{display:block}
@@ -237,10 +237,35 @@ input[type=checkbox]:checked{background:#0b0b0c}
 input[type=checkbox]:checked::before{transform:scale(1)}
 input[type=checkbox]:hover:not(:disabled){box-shadow:0 0 0 5px rgba(11,11,12,.07)}
 input[type=checkbox]:focus{outline:none}
-input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(200,240,60,.65)}
+input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(198,162,92,.55)}
 input[type=checkbox]:disabled{opacity:.5;cursor:default}
 input[type=checkbox][aria-invalid=true]{border-color:#c0392b}
 input[type=checkbox]{border-color:#8a8a8a;background:transparent}
 input[type=checkbox]:checked{background:#c8f03c;border-color:#c8f03c}
 input[type=checkbox]:checked::before{background:#0b0b0c}
 input[type=checkbox]:hover:not(:disabled){box-shadow:0 0 0 5px rgba(255,255,255,.08)}
+
+/* pedidos: pasos del envío y aviso de "no me llegó" */
+.pasos-envio{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.pasos-envio li{display:grid;grid-template-columns:16px 1fr auto;gap:10px;align-items:center;color:#9a9a9a}
+.pasos-envio li.hecho{color:#e5e5e5}
+.pasos-envio .marca{width:14px;height:14px;border-radius:50%;border:2px solid #5a5a5a}
+.pasos-envio li.hecho .marca{background:#c8f03c;border-color:#c8f03c}
+.pasos-envio small{color:#8a8a8a;font-size:12px}
+.caja-alerta{border-color:#c8344a;background:rgba(200,52,74,.08)}
+.caja-alerta h2{color:#ff9aa8}
+.cita-cliente{margin:0 0 12px;padding:10px 12px;border-left:3px solid #c8344a;background:rgba(255,255,255,.04);border-radius:0 6px 6px 0;color:#e5e5e5;white-space:pre-wrap}
+.campo textarea{width:100%;resize:vertical}
+
+/* botones que están enviando: un círculo que gira junto al texto */
+button[aria-busy=true]{cursor:progress}
+button[aria-busy=true]::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:giraBoton .7s linear infinite}
+@keyframes giraBoton{to{transform:rotate(360deg)}}
+
+/* lo que aún no llega en el panel (fotos, QR): bloque gris oscuro con un destello */
+.esperando{position:relative;overflow:hidden;background-color:#2a2a2a}
+.esperando::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.1) 50%,transparent 80%);background-size:220% 100%;background-repeat:no-repeat;animation:brilloImgAdm 1.3s ease-in-out infinite}
+img.img-cargando,img.img-fallo{color:transparent;text-indent:-9999px;overflow:hidden;background-color:#2a2a2a}
+img.img-cargando{background-image:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.1) 50%,transparent 80%);background-size:220% 100%;background-repeat:no-repeat;animation:brilloImgAdm 1.3s ease-in-out infinite}
+@keyframes brilloImgAdm{from{background-position:130% 0}to{background-position:-130% 0}}
+@media(prefers-reduced-motion:reduce){.esperando::after,img.img-cargando{animation:none}}

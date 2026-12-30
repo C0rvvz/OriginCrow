@@ -3,6 +3,7 @@ package com.origincrow.salesservice.service.interfaces;
 import com.origincrow.salesservice.dto.CreateOrderRequest;
 import com.origincrow.salesservice.dto.OrderResponse;
 import com.origincrow.salesservice.dto.PayOrderRequest;
+import com.origincrow.salesservice.dto.TrackingStepRequest;
 import com.origincrow.salesservice.dto.UpdateOrderStatusRequest;
 import com.origincrow.salesservice.service.order.Requester;
 
@@ -23,6 +24,15 @@ public interface OrderService {
     OrderResponse cancelOrder(Long id, String motivo, Requester requester);
 
     OrderResponse updateShippingStatus(Long id, UpdateOrderStatusRequest request);
+
+    /** El equipo marca un paso del envío (y los anteriores que falten) de un pedido ENVIADO. */
+    OrderResponse markTrackingStep(Long id, TrackingStepRequest request);
+
+    /** El dueño avisa que su pedido figura ENTREGADO pero no lo recibió. */
+    OrderResponse reportNotReceived(Long id, String motivo, Requester requester);
+
+    /** El equipo responde y cierra el reclamo de "no me llegó". */
+    OrderResponse resolveNotReceived(Long id, String respuesta);
 
     /** Cancela los pedidos sin pagar cuya reserva venció. Devuelve cuántos canceló. */
     int expireOverdueOrders();

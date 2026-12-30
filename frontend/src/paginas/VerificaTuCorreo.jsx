@@ -156,7 +156,7 @@ export default function VerificaTuCorreo() {
             <div className="verifica-form">
               <p>Te enviamos un enlace nuevo a <b>{correo}</b>. El anterior deja de servir.</p>
               <Captcha ref={refCaptcha} alCambiar={(c) => { setCaptcha(c); if (c.token) setErrCaptcha(""); }} error={errCaptcha} />
-              <button type="button" className="btn negro ancho" onClick={reenviar} disabled={enviando}>{enviando ? "UN MOMENTO…" : "REENVIAR CORREO"}</button>
+              <button type="button" className="btn negro ancho" onClick={reenviar} disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "REENVIAR CORREO"}</button>
               <button type="button" className="volver-entrar" onClick={() => setModo("inicio")}>Volver</button>
             </div>
           )}
@@ -174,7 +174,7 @@ export default function VerificaTuCorreo() {
               <CampoClave id="claveCambio" etiqueta="Contraseña" valor={cambio.password} autoComplete="current-password" error={errCambio.password}
                 alCambiar={(e) => { setCambio((c) => ({ ...c, password: e.target.value })); setErrCambio((x) => ({ ...x, password: undefined })); }} />
               <Captcha ref={refCaptcha} alCambiar={(c) => { setCaptcha(c); if (c.token) setErrCaptcha(""); }} error={errCaptcha} />
-              <button className="btn negro ancho" disabled={enviando}>{enviando ? "UN MOMENTO…" : "CAMBIAR Y ENVIAR ENLACE"}</button>
+              <button className="btn negro ancho" disabled={enviando} aria-busy={enviando}>{enviando ? "UN MOMENTO…" : "CAMBIAR Y ENVIAR ENLACE"}</button>
               <button type="button" className="volver-entrar" onClick={() => setModo("inicio")}>Volver</button>
             </form>
           )}

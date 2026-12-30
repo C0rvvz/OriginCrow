@@ -124,7 +124,7 @@ export default function Pagar() {
     return (
       <Marco>
         <section className="wrap pagina-vacia">
-          <img src="/img/cuervo-negro.webp" alt="" width="70" height="75" />
+          <img className="vacio-ilus" src="/img/cuervo/cuervo-bolsa-vacia.webp" alt="" width="170" height="150" />
           <h1 className="titulo">Tu bolsa está vacía</h1>
           <p className="bajada">Cada prenda es numerada: cuando la pagas, es solo tuya.</p>
           <Link className="btn negro" to="/">VER LA TIENDA</Link>
@@ -205,7 +205,7 @@ export default function Pagar() {
                 </div>
                 {sinUnidad && <Mensaje tipo="aviso">Hay prendas de la vista previa en tu bolsa. Vuelve a la tienda y agrégalas otra vez.</Mensaje>}
                 {error && <Mensaje tipo="mal" titulo="No se pudo crear el pedido">{error} Si una prenda se agotó, vuelve a la tienda y elige otra talla.</Mensaje>}
-                <button className="btn negro ancho" disabled={enviando || sinUnidad}>{enviando ? "APARTANDO TUS PRENDAS…" : `CONTINUAR AL PAGO · ${pesos(totales.total)}`}</button>
+                <button className="btn negro ancho" disabled={enviando || sinUnidad} aria-busy={enviando}>{enviando ? "APARTANDO TUS PRENDAS…" : `CONTINUAR AL PAGO · ${pesos(totales.total)}`}</button>
                 <p className="nota-reserva">Al continuar, tus prendas quedan reservadas 30 minutos mientras pagas y aceptas los <Link to="/terminos">términos y condiciones</Link>.</p>
               </form>
             )}

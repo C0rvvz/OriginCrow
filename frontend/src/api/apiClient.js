@@ -1,5 +1,6 @@
 import axios from "axios";
 import { leerSesion, cerrarSesionLocal } from "../lib/sesion";
+import { empezarCarga } from "../lib/cargando";
 
 /**
  * Cliente del API Gateway.
@@ -11,6 +12,8 @@ const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
+  // la barra de carga de arriba: las peticiones de fondo pueden pedir { sinBarra: true }
+  if (!config.sinBarra) config._finCarga = empezarCarga();
   const sesion = leerSesion();
   if (sesion?.token) {
     config.headers = config.headers || {};
@@ -20,8 +23,9 @@ apiClient.interceptors.request.use((config) => {
 });
 
 apiClient.interceptors.response.use(
-  (respuesta) => respuesta,
+  (respuesta) => { respuesta.config?._finCarga?.(); return respuesta; },
   (error) => {
+    error.config?._finCarga?.();
     // Token vencido o inválido: se cierra la sesión local para pedir login de nuevo
     if (error.response?.status === 401 && leerSesion()) {
       // el panel avisa por qué se cerró (otra sesión, cierre por un administrador o cambio de contraseña)

@@ -2,8 +2,69 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { cambiar, crear, leer, mensajeDeError } from "../api";
 import { Cargando, Chip, Lateral, Msj, Vacio, fecha, pesos, useAvisos, useDatos } from "../ui/ui";
+import { refPedido } from "../../lib/formato";
 
-const FILTROS = [["", "Todos"], ["PENDIENTE_PAGO", "Esperando pago"], ["PAGADO", "Por enviar"], ["ENVIADO", "Enviados"], ["ENTREGADO", "Entregados"], ["CANCELADO", "Cancelados"]];
+const FILTROS = [["", "Todos"], ["PENDIENTE_PAGO", "Esperando pago"], ["PAGADO", "Por enviar"], ["ENVIADO", "Enviados"], ["ENTREGADO", "Entregados"], ["CANCELADO", "Cancelados"], ["RECLAMO", "No les llegó"]];
+// "No les llegó" no es un estado: son los entregados con un aviso del cliente sin responder
+const pasaFiltro = (p, f) => !f || (f === "RECLAMO" ? p.reclamoEstado === "ABIERTO" : p.estado === f);
+
+// pasos del envío que marca el equipo mientras el pedido va en camino (el cliente los ve en su pedido)
+const PASOS_ENVIO = [["RECOGIDO", "fechaRecogido", "Recogido por la transportadora"], ["EN_CAMINO", "fechaEnCamino", "En camino"], ["EN_CIUDAD", "fechaEnCiudad", "En la ciudad del cliente"], ["EN_REPARTO", "fechaEnReparto", "En reparto"]];
+
+function Seguimiento({ pedido, ocupado, hacer }) {
+  const [nota, setNota] = useState("");
+  const siguiente = PASOS_ENVIO.find(([, k]) => !pedido[k]);
+  return (
+    <div className="caja">
+      <h2>Seguimiento del envío</h2>
+      <ol className="pasos-envio">
+        {PASOS_ENVIO.map(([paso, k, nombre]) => (
+          <li key={paso} className={pedido[k] ? "hecho" : ""}>
+            <span className="marca" aria-hidden="true" />
+            <span>{nombre}</span>
+            <small>{pedido[k] ? fecha(pedido[k]) : ""}</small>
+          </li>
+        ))}
+      </ol>
+      {pedido.notaEnvio && <p className="nota">Última nota: {pedido.notaEnvio}</p>}
+      {siguiente && (
+        <>
+          <label className="campo"><span>Nota para el cliente (opcional)</span><input value={nota} maxLength="200" onChange={(e) => setNota(e.target.value)} placeholder="Ej. Llega mañana en la tarde" /></label>
+          <button className="b azul" disabled={ocupado}
+            onClick={() => hacer(() => crear(`/api/orders/${pedido.id}/tracking`, { paso: siguiente[0], nota: nota.trim() }), `Marcado: ${siguiente[2].toLowerCase()}`).then(() => setNota("")).catch(() => {})}>
+            Marcar «{siguiente[2]}»
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Reclamo({ pedido, ocupado, hacer }) {
+  const [respuesta, setRespuesta] = useState("");
+  if (!pedido.reclamoEstado) return null;
+  const abierto = pedido.reclamoEstado === "ABIERTO";
+  return (
+    <div className={"caja" + (abierto ? " caja-alerta" : "")}>
+      <h2>{abierto ? "El cliente dice que no le llegó" : "Aviso de no recibido (resuelto)"}</h2>
+      <p className="nota">Avisó el {fecha(pedido.fechaReclamo)}:</p>
+      <blockquote className="cita-cliente">{pedido.reclamoMotivo}</blockquote>
+      {abierto ? (
+        <>
+          <label className="campo"><span>Respuesta para el cliente</span>
+            <textarea rows="3" value={respuesta} maxLength="500" onChange={(e) => setRespuesta(e.target.value)} placeholder="Ej. Hablamos con la transportadora: lo reenvían mañana con la guía 7001…" />
+          </label>
+          <button className="b ok" disabled={ocupado || respuesta.trim().length < 5}
+            onClick={() => hacer(() => crear(`/api/orders/${pedido.id}/not-received/resolve`, { respuesta: respuesta.trim() }), "Respuesta enviada al cliente").catch(() => {})}>
+            Responder y cerrar el aviso
+          </button>
+        </>
+      ) : (
+        <p className="nota">Respondiste el {fecha(pedido.fechaReclamoResuelto)}: {pedido.reclamoRespuesta}</p>
+      )}
+    </div>
+  );
+}
 
 function Detalle({ pedido, alCerrar, alCambio }) {
   const avisar = useAvisos();
@@ -13,14 +74,14 @@ function Detalle({ pedido, alCerrar, alCambio }) {
   const [ocupado, setOcupado] = useState(false);
   const hacer = async (fn, ok) => {
     setError(""); setOcupado(true);
-    try { const r = await fn(); avisar(ok, "ok"); alCambio(r); } catch (e) { setError(mensajeDeError(e)); } finally { setOcupado(false); }
+    try { const r = await fn(); avisar(ok, "ok"); alCambio(r); } catch (e) { setError(mensajeDeError(e)); throw e; } finally { setOcupado(false); }
   };
   const enviar = () => {
     if (guia.trim().length < 4) { setError("Escribe el número de guía de la transportadora."); return; }
-    hacer(() => cambiar(`/api/orders/${pedido.id}/status`, { estado: "ENVIADO", numeroGuia: guia.trim() }), `Pedido #${pedido.id} marcado como enviado`);
+    hacer(() => cambiar(`/api/orders/${pedido.id}/status`, { estado: "ENVIADO", numeroGuia: guia.trim() }), `Pedido ${refPedido(pedido)} marcado como enviado`).catch(() => {});
   };
   return (
-    <Lateral titulo={`Pedido #${pedido.id}`} alCerrar={alCerrar}>
+    <Lateral titulo={`Pedido ${refPedido(pedido)}`} alCerrar={alCerrar}>
       <p style={{ marginTop: 0 }}><Chip estado={pedido.estado} /> <span className="nota">{fecha(pedido.fechaCreacion)}</span></p>
       <dl className="dl">
         <dt>Recibe</dt><dd>{pedido.nombreDestinatario}</dd>
@@ -50,15 +111,17 @@ function Detalle({ pedido, alCerrar, alCambio }) {
           <button className="b azul" onClick={enviar} disabled={ocupado}>Marcar como enviado</button>
         </div>
       )}
+      {pedido.estado === "ENVIADO" && <Seguimiento pedido={pedido} ocupado={ocupado} hacer={hacer} />}
+      {pedido.estado === "ENTREGADO" && <Reclamo pedido={pedido} ocupado={ocupado} hacer={hacer} />}
       {pedido.estado === "ENVIADO" && (
         <div className="caja"><h2>Entrega</h2><p className="nota">Cuando llegue, las prendas quedan entregadas a su dueño.</p>
-          <button className="b ok" disabled={ocupado} onClick={() => hacer(() => cambiar(`/api/orders/${pedido.id}/status`, { estado: "ENTREGADO" }), `Pedido #${pedido.id} entregado`)}>Marcar como entregado</button>
+          <button className="b ok" disabled={ocupado} onClick={() => hacer(() => cambiar(`/api/orders/${pedido.id}/status`, { estado: "ENTREGADO" }), `Pedido ${refPedido(pedido)} entregado`).catch(() => {})}>Marcar como entregado</button>
         </div>
       )}
       {pedido.estado === "PENDIENTE_PAGO" && (
         <div className="caja"><h2>Cancelar</h2><p className="nota">Libera las prendas para que otra persona las compre.</p>
           <label className="campo"><span>Motivo</span><input value={motivo} maxLength="200" onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. el cliente lo pidió por chat" /></label>
-          <button className="b peligro" disabled={ocupado} onClick={() => hacer(() => crear(`/api/orders/${pedido.id}/cancel`, { motivo: motivo.trim() || "Cancelado por el personal" }), `Pedido #${pedido.id} cancelado`)}>Cancelar pedido</button>
+          <button className="b peligro" disabled={ocupado} onClick={() => hacer(() => crear(`/api/orders/${pedido.id}/cancel`, { motivo: motivo.trim() || "Cancelado por el personal" }), `Pedido ${refPedido(pedido)} cancelado`).catch(() => {})}>Cancelar pedido</button>
         </div>
       )}
       {error && <Msj tipo="mal">{error}</Msj>}
@@ -74,10 +137,10 @@ export default function Pedidos() {
   const [busqueda, setBusqueda] = useState("");
   const { datos, cargando, error, setDatos } = useDatos(() => leer("/api/orders"));
   const lista = useMemo(() => (datos || [])
-    .filter((p) => !filtro || p.estado === filtro)
-    .filter((p) => !busqueda || `${p.id} ${p.nombreDestinatario} ${p.ciudad} ${p.telefono} ${p.numeroGuia || ""}`.toLowerCase().includes(busqueda.toLowerCase()))
+    .filter((p) => pasaFiltro(p, filtro))
+    .filter((p) => !busqueda || `${p.id} ${refPedido(p)} ${p.nombreDestinatario} ${p.ciudad} ${p.telefono} ${p.numeroGuia || ""}`.toLowerCase().includes(busqueda.toLowerCase()))
     .sort((a, b) => b.id - a.id), [datos, filtro, busqueda]);
-  const cuenta = (e) => (datos || []).filter((p) => !e || p.estado === e).length;
+  const cuenta = (e) => (datos || []).filter((p) => pasaFiltro(p, e)).length;
 
   return (
     <>
@@ -94,12 +157,12 @@ export default function Pedidos() {
       {datos && lista.length > 0 && (
         <div className="tabla-caja">
           <table className="tabla">
-            <thead><tr><th>#</th><th>Cliente</th><th>Ciudad</th><th>Prendas</th><th className="num">Total</th><th>Estado</th><th>Fecha</th></tr></thead>
+            <thead><tr><th>Referencia</th><th>Cliente</th><th>Ciudad</th><th>Prendas</th><th className="num">Total</th><th>Estado</th><th>Fecha</th></tr></thead>
             <tbody>
               {lista.map((p) => (
                 <tr key={p.id} className="clic" tabIndex={0} onClick={() => setAbierto(p)} onKeyDown={(e) => { if (e.key === "Enter") setAbierto(p); }}>
-                  <td><b>{p.id}</b></td><td>{p.nombreDestinatario}</td><td>{p.ciudad}</td><td>{p.items.length}</td>
-                  <td className="num">{pesos(p.total)}</td><td><Chip estado={p.estado} /></td><td>{fecha(p.fechaCreacion)}</td>
+                  <td><b translate="no">{refPedido(p)}</b></td><td>{p.nombreDestinatario}</td><td>{p.ciudad}</td><td>{p.items.length}</td>
+                  <td className="num">{pesos(p.total)}</td><td><Chip estado={p.estado} />{p.reclamoEstado === "ABIERTO" && <> <Chip texto="No le llegó" clase="mal" /></>}</td><td>{fecha(p.fechaCreacion)}</td>
                 </tr>
               ))}
             </tbody>

@@ -7,6 +7,7 @@ import com.origincrow.salesservice.client.ProductInfo;
 import com.origincrow.salesservice.dto.CreateOrderRequest;
 import com.origincrow.salesservice.dto.OrderResponse;
 import com.origincrow.salesservice.dto.PayOrderRequest;
+import com.origincrow.salesservice.dto.TrackingStepRequest;
 import com.origincrow.salesservice.dto.UpdateOrderStatusRequest;
 import com.origincrow.salesservice.entity.Sale;
 import com.origincrow.salesservice.exception.BusinessException;
@@ -360,6 +361,72 @@ class OrderServiceImplTest {
                 .hasMessageContaining("Solo un pedido ENVIADO");
         assertThatThrownBy(() -> orderService.updateShippingStatus(id, new UpdateOrderStatusRequest("PERDIDO", null)))
                 .hasMessageContaining("Usa ENVIADO o ENTREGADO");
+    }
+
+    // ------------------------------------------------------------------ seguimiento del envío y "no me llegó"
+
+    private Long enviado() {
+        Long id = orderService.createOrder(request(101L), CLIENTE).id();
+        orderService.payOrder(id, new PayOrderRequest("TARJETA", "APROBADO"), CLIENTE);
+        orderService.updateShippingStatus(id, new UpdateOrderStatusRequest("ENVIADO", "G-1"));
+        return id;
+    }
+
+    @Test
+    @DisplayName("Seguimiento: marcar un paso completa los anteriores; solo en pedidos ENVIADO y con pasos válidos")
+    void marksTrackingSteps() {
+        Long id = orderService.createOrder(request(101L), CLIENTE).id();
+        assertThatThrownBy(() -> orderService.markTrackingStep(id, new TrackingStepRequest("RECOGIDO", null)))
+                .hasMessageContaining("Solo se marcan pasos del envío en un pedido ENVIADO");
+
+        Long env = enviado();
+        OrderResponse r1 = orderService.markTrackingStep(env, new TrackingStepRequest("recogido", null));
+        assertThat(r1.fechaRecogido()).isNotNull();
+        assertThat(r1.fechaEnCamino()).isNull();
+
+        clock.advance(Duration.ofHours(5));
+        OrderResponse r2 = orderService.markTrackingStep(env, new TrackingStepRequest("EN_CIUDAD", " Llega mañana "));
+        assertThat(r2.fechaRecogido()).isEqualTo(r1.fechaRecogido());
+        assertThat(r2.fechaEnCamino()).isNotNull();
+        assertThat(r2.fechaEnCiudad()).isNotNull();
+        assertThat(r2.fechaEnReparto()).isNull();
+        assertThat(r2.notaEnvio()).isEqualTo("Llega mañana");
+
+        assertThatThrownBy(() -> orderService.markTrackingStep(env, new TrackingStepRequest("PERDIDO", null)))
+                .hasMessageContaining("Paso no válido");
+    }
+
+    @Test
+    @DisplayName("No me llegó: solo el dueño, solo si figura ENTREGADO, uno a la vez y dentro de 15 días")
+    void notReceivedClaim() {
+        Long id = enviado();
+        assertThatThrownBy(() -> orderService.reportNotReceived(id, "No ha llegado nada", CLIENTE))
+                .hasMessageContaining("figura como entregado");
+
+        OrderResponse entregado = orderService.updateShippingStatus(id, new UpdateOrderStatusRequest("ENTREGADO", null));
+        assertThat(entregado.puedeReclamar()).isTrue();
+
+        assertThatThrownBy(() -> orderService.reportNotReceived(id, "No ha llegado nada", OTRO_CLIENTE))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        OrderResponse abierto = orderService.reportNotReceived(id, "  Dice entregado pero no me llegó  ", CLIENTE);
+        assertThat(abierto.reclamoEstado()).isEqualTo("ABIERTO");
+        assertThat(abierto.reclamoMotivo()).isEqualTo("Dice entregado pero no me llegó");
+        assertThat(abierto.puedeReclamar()).isFalse();
+        assertThatThrownBy(() -> orderService.reportNotReceived(id, "Otra vez lo mismo", CLIENTE))
+                .hasMessageContaining("lo estamos revisando");
+
+        OrderResponse resuelto = orderService.resolveNotReceived(id, "La transportadora lo reenvía mañana");
+        assertThat(resuelto.reclamoEstado()).isEqualTo("RESUELTO");
+        assertThat(resuelto.reclamoRespuesta()).isEqualTo("La transportadora lo reenvía mañana");
+        assertThat(orderService.getOrder(id, CLIENTE).puedeReclamar()).isTrue();
+        assertThatThrownBy(() -> orderService.resolveNotReceived(id, "otra"))
+                .hasMessageContaining("no tiene un aviso");
+
+        clock.advance(Duration.ofDays(16));
+        assertThat(orderService.getOrder(id, CLIENTE).puedeReclamar()).isFalse();
+        assertThatThrownBy(() -> orderService.reportNotReceived(id, "Sigue sin llegar", CLIENTE))
+                .hasMessageContaining("Pasaron más de 15 días");
     }
 
     // ------------------------------------------------------------------ visibilidad y cancelación

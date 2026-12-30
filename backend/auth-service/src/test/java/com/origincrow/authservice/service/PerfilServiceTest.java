@@ -39,6 +39,7 @@ class PerfilServiceTest {
     private VentasClient ventas;
     private PasswordResetTokenRepository tokensClave;
     private EmailVerificationTokenRepository tokensCorreo;
+    private SecurityEventRepository eventos;
     private PerfilService servicio;
     private AppUser ana;
     private final List<Direccion> guardadas = new ArrayList<>();
@@ -50,7 +51,7 @@ class PerfilServiceTest {
         ventas = mock(VentasClient.class);
         tokensClave = mock(PasswordResetTokenRepository.class);
         tokensCorreo = mock(EmailVerificationTokenRepository.class);
-        SecurityEventRepository eventos = mock(SecurityEventRepository.class);
+        eventos = mock(SecurityEventRepository.class);
         SeguridadService seguridad = new SeguridadService(eventos, usuarios);
         servicio = new PerfilService(usuarios, direcciones, eventos, tokensClave, tokensCorreo, seguridad, ventas);
 
@@ -101,6 +102,16 @@ class PerfilServiceTest {
     }
 
     // ------------------------------------------------------------ datos
+
+    @Test
+    @DisplayName("La descarga de datos trae solo los últimos 50 eventos de actividad")
+    void descargaLimitaActividad() {
+        when(eventos.findByCorreoOrderByFechaDesc(eq("ana@correo.com"), any())).thenReturn(List.of());
+        servicio.exportar("ana@correo.com", "CLIENTE");
+        verify(eventos).findByCorreoOrderByFechaDesc(eq("ana@correo.com"),
+                argThat(p -> p.getPageNumber() == 0 && p.getPageSize() == PerfilService.ACTIVIDAD_EN_DESCARGA));
+        assertEquals(50, PerfilService.ACTIVIDAD_EN_DESCARGA);
+    }
 
     @Test
     @DisplayName("Actualiza nombre, celular, tallas y novedades; los vacíos quedan sin dato")

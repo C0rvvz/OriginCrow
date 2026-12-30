@@ -109,7 +109,7 @@ export default function Verificar() {
                 <div className="vf-dueno">
                   <span className="vf-tuya">A TU NOMBRE</span>
                   <div className="vf-dueno-datos">
-                    <b translate="no">{dueno?.nombre || "…"}</b>
+                    {dueno ? <b translate="no">{dueno.nombre}</b> : <span className="esperando-linea" aria-label="Cargando" />}
                     <small>
                       {dueno?.documento || (dueno && <Link to="/cuenta?ver=datos">Agrega tu documento en Mis datos</Link>)}
                       {dueno?.documento && dueno?.desde ? " · " : ""}
@@ -131,7 +131,7 @@ export default function Verificar() {
               {r.registrada && !r.esMia && <Mensaje tipo="info" titulo="Ya tiene dueño">Esta prenda está registrada a nombre de quien la compró.</Mensaje>}
               {r.sePuedeVincular && (
                 esCliente
-                  ? <button className="btn claro" onClick={vincular} disabled={vinculo.estado === "cargando"}>{vinculo.estado === "cargando" ? "VINCULANDO…" : "VINCULAR A MI PERFIL"}</button>
+                  ? <button className="btn claro" onClick={vincular} disabled={vinculo.estado === "cargando"} aria-busy={vinculo.estado === "cargando"}>{vinculo.estado === "cargando" ? "VINCULANDO…" : "VINCULAR A MI PERFIL"}</button>
                   : <Link className="btn claro" to={`/cuenta?volver=/verificar/${encodeURIComponent(codigo)}`}>{sesion ? "USA UNA CUENTA DE CLIENTE" : "INICIA SESIÓN PARA VINCULARLA"}</Link>
               )}
               {p.estadoComercial === "DISPONIBLE" && <p className="nota-ficha">Esta prenda todavía está a la venta: se puede vincular después de comprarla.</p>}

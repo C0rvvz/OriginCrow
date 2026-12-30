@@ -29,12 +29,12 @@ export function Cabecera() {
       <div className="wrap barra">
         <div className="cab-nav">
           {hayAtras && (
-            <button type="button" className="volver-atras" onClick={() => navegar(-1)} aria-label="Volver a la página anterior">
+            <button type="button" className="volver-atras" onClick={() => navegar(-1)} aria-label="Volver a la página anterior" title="Atrás">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
               <span>ATRÁS</span>
             </button>
           )}
-          <Link className="volver-tienda" to="/" aria-label="Ir a la tienda">
+          <Link className="volver-tienda" to="/" aria-label="Ir a la tienda" title="Tienda">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5c0 1.5 1.2 2.5 2.7 2.5S9.3 11 9.3 9.5c0 1.5 1.2 2.5 2.7 2.5s2.7-1 2.7-2.5c0 1.5 1.2 2.5 2.6 2.5S20 11 20 9.5M5.5 12v8h13v-8M10 20v-4.5h4V20" /></svg>
             <span>TIENDA</span>
           </Link>

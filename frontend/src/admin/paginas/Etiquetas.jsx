@@ -16,7 +16,7 @@ function ImagenQr({ token }) {
     return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
   }, [token]);
   if (fallo) return <div className="vacio-qr">Sin imagen</div>;
-  return src ? <img src={src} alt={`Código QR ${token}`} /> : <div className="vacio-qr">Cargando…</div>;
+  return src ? <img src={src} alt={`Código QR ${token}`} /> : <div className="vacio-qr esperando" aria-label="Cargando el QR" />;
 }
 
 /** Hoja de etiquetas QR de un lote, lista para imprimir y coser en cada prenda. */

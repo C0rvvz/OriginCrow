@@ -1,6 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes } from "react-router-dom";
 import AreaTienda from "./componentes/AreaTienda";
+import BarraCarga from "./componentes/BarraCarga";
+import { empezarCarga } from "./lib/cargando";
 import Tienda from "./paginas/Tienda";
 import Cuenta from "./paginas/Cuenta";
 import Pagar from "./paginas/Pagar";
@@ -17,10 +19,18 @@ import ConfirmarCorreo from "./paginas/ConfirmarCorreo";
 // El panel solo se descarga cuando alguien entra a /admin; la tienda queda más liviana.
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 
+/** Mientras se descarga el panel: fondo oscuro y la barra de carga corriendo. */
+function CargandoPanel() {
+  useEffect(() => empezarCarga(), []);
+  return <div style={{ minHeight: "100vh", background: "#1a1a1a" }} />;
+}
+
 export default function App() {
   return (
+    <>
+    <BarraCarga />
     <Routes>
-      <Route path="/admin/*" element={<Suspense fallback={<div style={{ minHeight: "100vh", background: "#1a1a1a" }} />}><AdminApp /></Suspense>} />
+      <Route path="/admin/*" element={<Suspense fallback={<CargandoPanel />}><AdminApp /></Suspense>} />
       <Route element={<AreaTienda />}>
         <Route path="/" element={<Tienda />} />
         <Route path="/prenda/:slug" element={<Tienda />} />
@@ -38,5 +48,6 @@ export default function App() {
         <Route path="*" element={<NoEncontrada />} />
       </Route>
     </Routes>
+    </>
   );
 }

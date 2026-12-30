@@ -103,6 +103,40 @@ public class CustomerOrder {
     @Column(name = "fecha_actualizacion")
     private LocalDateTime fechaActualizacion;
 
+    // ---- seguimiento del envío: pasos que marca el equipo mientras el pedido está ENVIADO ----
+    @Column(name = "fecha_recogido")
+    private LocalDateTime fechaRecogido;
+
+    @Column(name = "fecha_en_camino")
+    private LocalDateTime fechaEnCamino;
+
+    @Column(name = "fecha_en_ciudad")
+    private LocalDateTime fechaEnCiudad;
+
+    @Column(name = "fecha_en_reparto")
+    private LocalDateTime fechaEnReparto;
+
+    /** Nota opcional del último paso (por ejemplo, "Llega mañana en la tarde"). */
+    @Column(name = "nota_envio", length = 200)
+    private String notaEnvio;
+
+    // ---- reclamo "no me llegó": el pedido figura ENTREGADO pero el cliente dice que no lo recibió ----
+    /** ABIERTO mientras el equipo lo revisa; RESUELTO cuando responde. */
+    @Column(name = "reclamo_estado", length = 12)
+    private String reclamoEstado;
+
+    @Column(name = "reclamo_motivo", length = 500)
+    private String reclamoMotivo;
+
+    @Column(name = "fecha_reclamo")
+    private LocalDateTime fechaReclamo;
+
+    @Column(name = "reclamo_respuesta", length = 500)
+    private String reclamoRespuesta;
+
+    @Column(name = "fecha_reclamo_resuelto")
+    private LocalDateTime fechaReclamoResuelto;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @OrderBy("id ASC")
     private List<OrderItem> items = new ArrayList<>();

@@ -30,6 +30,20 @@ public record OrderResponse(
         String cupon,
         /** Segundos que quedan para pagar (solo en PENDIENTE_PAGO). Lo calcula el servidor
          *  para que la cuenta regresiva no dependa de la zona horaria del navegador. */
-        Long segundosParaPagar
+        Long segundosParaPagar,
+        /** Pasos del envío: fecha en que se marcó cada uno (null si aún no). */
+        LocalDateTime fechaRecogido,
+        LocalDateTime fechaEnCamino,
+        LocalDateTime fechaEnCiudad,
+        LocalDateTime fechaEnReparto,
+        String notaEnvio,
+        /** Reclamo "no me llegó": ABIERTO, RESUELTO o null. */
+        String reclamoEstado,
+        String reclamoMotivo,
+        LocalDateTime fechaReclamo,
+        String reclamoRespuesta,
+        LocalDateTime fechaReclamoResuelto,
+        /** Si el cliente todavía puede avisar que no recibió el pedido. */
+        boolean puedeReclamar
 ) {
 }

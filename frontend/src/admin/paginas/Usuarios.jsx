@@ -19,7 +19,7 @@ function NuevoEmpleado({ alCerrar, alCrear }) {
     catch (e) { setError(mensajeDeError(e)); } finally { setEnviando(false); }
   };
   return (
-    <Lateral titulo="Nuevo empleado" alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={enviando}>{enviando ? "Creando…" : "Crear cuenta"}</button></>}>
+    <Lateral titulo="Nuevo empleado" alCerrar={alCerrar} pie={<><button className="b" onClick={alCerrar}>Cancelar</button><button className="b azul" onClick={guardar} disabled={enviando} aria-busy={enviando}>{enviando ? "Creando…" : "Crear cuenta"}</button></>}>
       <label className="campo"><span>Nombre</span><input value={f.nombre} maxLength="100" onChange={(e) => setF({ ...f, nombre: e.target.value })} /></label>
       <label className="campo"><span>Correo</span><input type="email" value={f.correo} maxLength="120" onChange={(e) => setF({ ...f, correo: e.target.value })} autoComplete="off" /></label>
       <label className="campo"><span>Contraseña inicial</span><input type="password" value={f.password} maxLength="72" onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" /></label>

@@ -12,7 +12,7 @@
 .cab-interna .iconos{margin-left:0}
 .volver-tienda{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font:800 13px/1 var(--sans);letter-spacing:.14em;padding:10px 4px}
 .volver-tienda svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2}
-.volver-tienda:hover{color:var(--oro2)}
+.volver-tienda:hover{color:var(--lima)}
 /* atrás (regresa una página) y tienda, lado a lado; atrás va en un botón con borde para distinguirlo */
 .cab-nav{display:flex;align-items:center;gap:14px}
 .volver-atras{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:inherit;font:800 12.5px/1 var(--sans);letter-spacing:.14em;cursor:pointer;transition:border-color .2s,background .2s,color .2s}
@@ -21,9 +21,11 @@
 .volver-atras:hover svg{transform:translateX(-3px)}
 .volver-atras:focus-visible{outline:2px solid var(--oro2);outline-offset:3px}
 .volver-tienda svg{stroke-linecap:round;stroke-linejoin:round}
-.conteo-int{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--oro);color:var(--negro);font-size:11px;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .25s}
+.conteo-int{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--lima);color:var(--negro);font-size:11px;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .25s}
 .conteo-int.hay{transform:scale(1)}
-@media(max-width:560px){.volver-tienda span,.volver-atras span{display:none}.volver-atras{padding:8px}.cab-nav{gap:8px}.cab-interna .palabra-logo{display:none}}
+/* entre 561 y 920 px el logo centrado chocaba con ATRÁS y TIENDA: quedan solo los íconos */
+@media(max-width:920px){.volver-tienda span,.volver-atras span{display:none}.volver-atras{padding:8px}.cab-nav{gap:8px}}
+@media(max-width:560px){.cab-interna .palabra-logo{display:none}}
 
 .pie-interno{background:var(--negro);color:var(--gris2);padding:26px 0}
 .pie-interno .wrap{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:14px}
@@ -95,7 +97,7 @@
 .fila-pedido .monto{font-size:17px}
 @media(max-width:620px){.fila-pedido{grid-template-columns:auto 1fr;row-gap:8px}.fila-pedido .etiqueta-estado{justify-self:start}.fila-pedido .monto{justify-self:end}}
 .etiqueta-estado{display:inline-block;font:800 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;border-radius:999px;background:#ebe6de;color:var(--negro);white-space:nowrap}
-.etiqueta-estado.est-ok{background:#dcefe3;color:#1d6440}.etiqueta-estado.est-mal{background:#f6dde1;color:#9b2235}.etiqueta-estado.est-aviso{background:#f6ead0;color:#7a5410}.etiqueta-estado.est-info{background:#dde9f6;color:#24578f}
+.etiqueta-estado.est-ok{background:#dcefe3;color:#1d6440}.etiqueta-estado.est-mal{background:#f6dde1;color:#9b2235}.etiqueta-estado.est-aviso{background:#f6ead0;color:#7a5410}.etiqueta-estado.est-info{background:var(--negro);color:var(--lima)}
 
 .vincular-form{background:var(--negro);color:var(--papel);border-radius:6px;padding:22px;margin-bottom:22px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -111,7 +113,7 @@
 .vincular-o{display:flex;align-items:center;gap:12px;margin:16px 0 12px;color:var(--gris2);font-size:13px}
 .vincular-o::before,.vincular-o::after{content:"";flex:1;height:1px;background:var(--linea)}
 .vincular-ayuda{display:inline-block;margin-top:14px;font-size:13.5px;color:var(--gris2);text-decoration:underline;text-underline-offset:3px}
-.vincular-ayuda:hover{color:var(--oro2)}
+.vincular-ayuda:hover{color:var(--lima)}
 .vincular-ayuda.claro{color:var(--gris)}.vincular-ayuda.claro:hover{color:var(--negro)}
 .btn-escanear-chico{display:inline-flex;align-items:center;gap:10px}
 .escaneos-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
@@ -152,11 +154,12 @@
 .pm-foto{position:relative;display:block;aspect-ratio:4/5;background:#ECECEA;overflow:hidden}
 .pm-foto img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
 .prenda-mia:hover .pm-foto img{transform:scale(1.04)}
-.sello-mia{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:5px;padding:7px 10px 7px 8px;border-radius:999px;background:var(--negro);color:#fff;font:800 10px/1 var(--sans);letter-spacing:.14em}
-.sello-mia svg{width:13px;height:13px;fill:none;stroke:#c8f03c;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sello-mia{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:5px;padding:7px 10px 7px 8px;border-radius:999px;border:2px solid var(--negro);background:var(--lima);color:var(--negro);font:900 10px/1 var(--sans);letter-spacing:.12em;box-shadow:2px 2px 0 var(--negro);transform:rotate(-3deg)}
+/* mismo sello lima que en la página de verificación */
+.sello-mia svg{width:13px;height:13px;fill:none;stroke:var(--negro);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .pm-num{position:absolute;right:12px;bottom:12px;padding:6px 10px;border:2px solid var(--negro);border-radius:999px;background:#c8f03c;color:var(--negro);font:italic 900 16px/1 var(--sans);box-shadow:2px 3px 0 var(--negro);transform:rotate(-6deg)}
 .pm-info{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px;flex:1}
-.pm-col{font:800 10.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--oro)}
+.pm-col{font:800 10.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--gris)}
 .pm-info b{font:900 17px/1.15 var(--sans)}
 .pm-datos{display:flex;flex-wrap:wrap;gap:6px}
 .pm-datos span{padding:5px 9px;border-radius:999px;background:#f4f1ec;font-size:12.5px;color:#55504c}
@@ -410,6 +413,12 @@ img.img-previa { background-color: transparent; animation: none; border-radius: 
 .a11y-contraste body{color:#000}
 .a11y-contraste .bajada,.a11y-contraste p,.a11y-contraste small,.a11y-contraste .rotulo span{color:inherit!important}
 .a11y-contraste .oscuro .bajada,.a11y-contraste .oscuro p{color:#fff!important}
+/* en las superficies oscuras los grises vuelven a ser claros: si no, el alto contraste los dejaba gris oscuro sobre negro */
+.a11y-contraste :is(.oscuro,.marco-oscuro,.pie-interno,.cab-interna,.vincular-form,.escaner,.reloj-reserva,.metodos label.elegido,.ficha-mal,.vf-ficha,.sello-autentica,.verificar,.pie,#chat .ch-cab){--gris:#e4dfd8;--gris2:#efebe5;--borde:#a39c93}
+.a11y-contraste :is(.vincular-form,.escaner,.reloj-reserva,.metodos label.elegido,.ficha-mal,.vf-ficha) :is(p,small){color:#f4f1ec!important}
+.a11y-contraste .vf-dueno-datos small{color:#e4dfd8!important}
+/* el cuervo de fondo de los avisos se ve más marcado */
+.a11y-contraste .msj-cuervo img:not(.acento){opacity:.6}
 .a11y-enlaces a{text-decoration:underline!important;text-underline-offset:3px}
 .a11y-quieto *,.a11y-quieto *::before,.a11y-quieto *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 .a11y-quieto .franja-pista{animation:none!important;flex-wrap:wrap}
@@ -427,7 +436,7 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .clave-ver:hover{color:var(--negro);background:#f1eeea}
 .clave-ver svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .link-olvide{border:0;background:none;padding:0;font:600 13px var(--sans);color:var(--negro);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.link-olvide:hover{color:var(--vino)}
+.link-olvide:hover{color:var(--negro);text-decoration-color:var(--lima)}
 .volver-entrar{align-self:center;margin-top:14px;border:0;background:none;font:700 14px var(--sans);text-decoration:underline;text-underline-offset:4px;color:var(--negro);cursor:pointer}
 .tarjeta-form .ayuda-form{margin:-4px 0 18px;font-size:14.5px;color:#55504c;line-height:1.5}
 .cambiar-clave{max-width:460px}
@@ -449,7 +458,7 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .verifica-tarjeta{width:min(760px,100%);background:#f6f4f1;border:1px solid var(--borde);border-radius:18px;padding:clamp(26px,5vw,48px) clamp(18px,5vw,52px);text-align:center;display:grid;justify-items:center;gap:6px}
 .verifica-tarjeta h1{font:800 clamp(26px,4vw,32px)/1.1 var(--sans);margin:0 0 8px;color:var(--negro)}
 .verifica-texto{font-size:17px;line-height:1.55;color:#3f3a36;max-width:560px;margin:0}
-.verifica-correo{color:var(--vino);font-weight:700;display:inline-block;overflow-wrap:anywhere}
+.verifica-correo{color:var(--negro);box-shadow:inset 0 -.45em 0 var(--lima);font-weight:700;display:inline-block;overflow-wrap:anywhere}
 .sobre-correo{width:120px;height:auto;margin:20px 0 18px}
 .verifica-tarjeta .msj-caja{width:100%;max-width:520px;text-align:left}
 .verifica-opciones{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;margin-top:14px}
@@ -574,10 +583,12 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 
 /* ---------- Pedido pagado/cancelado: aviso de estado, seguimiento por pasos y bloques de entrega y pago ---------- */
 .envio-info{gap:20px}
-.estado-aviso{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:10px;background:#eef2f8;border:1px solid #cfdcee}
+/* estado informativo (va en camino): lima suave con ícono negro; verde y rojo quedan solo para aprobado y cancelado */
+.estado-aviso{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:10px;background:var(--lima-suave);border:1px solid #dcef9c}
 .estado-aviso b{display:block;font:900 19px/1.15 var(--sans);text-transform:uppercase;letter-spacing:.01em;font-style:italic}
 .estado-aviso p{margin:4px 0 0;font-size:14.5px;color:#4a4540;line-height:1.45}
-.estado-ico{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#3d7fc4}
+.estado-ico{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--negro)}
+.estado-aviso:not(.est-ok):not(.est-mal) .estado-ico svg{stroke:var(--lima)}
 .estado-ico svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .estado-aviso.est-ok{background:#eef8f2;border-color:#bfe3cd}.estado-aviso.est-ok .estado-ico{background:#2f8a57}
 .estado-aviso.est-mal{background:#fdf1f3;border-color:#f0c6cd}.estado-aviso.est-mal .estado-ico{background:var(--rojo)}
@@ -588,10 +599,10 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .seguimiento li{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .seguimiento li::before{content:"";position:absolute;top:15px;right:50%;width:100%;height:3px;background:#e7e1d8;z-index:0}
 .seguimiento li:first-child::before{display:none}
-.seguimiento li.hecho::before{background:#2f8a57}
+.seguimiento li.hecho::before{background:var(--negro)}
 .seguimiento .punto{position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#fff;border:2px solid #d9d2c7;font:800 13px/1 var(--sans);color:#a59d95}
-.seguimiento li.hecho .punto{background:#2f8a57;border-color:#2f8a57;color:#fff}
-.seguimiento li.actual .punto{box-shadow:0 0 0 5px rgba(47,138,87,.18)}
+.seguimiento li.hecho .punto{background:var(--negro);border-color:var(--negro);color:var(--lima)}
+.seguimiento li.actual .punto{box-shadow:0 0 0 5px rgba(200,240,60,.55)}
 .seguimiento .nombre{font:700 12px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#a59d95}
 .seguimiento li.hecho .nombre{color:var(--negro)}
 .seguimiento.cancelado li.actual .punto{background:var(--rojo);border-color:var(--rojo);box-shadow:0 0 0 5px rgba(200,52,74,.16)}
@@ -641,7 +652,8 @@ body:has(.panel.abierto) .a11y,body.chat-abierto .a11y{display:none}
 .interruptor input{position:absolute;opacity:0;pointer-events:none}
 .interruptor .pista{position:relative;flex:none;width:46px;height:26px;border-radius:999px;background:#d9d2c7;transition:background .2s}
 .interruptor .pista::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
-.interruptor input:checked + .pista{background:#2f8a57}
+.interruptor input:checked + .pista{background:var(--lima)}
+.interruptor input:checked + .pista::after{background:var(--negro)}
 .interruptor input:checked + .pista::after{transform:translateX(20px)}
 .interruptor input:focus-visible + .pista{outline:2px solid var(--oro);outline-offset:2px}
 .interruptor .txt{display:flex;flex-direction:column;gap:2px}
@@ -715,12 +727,64 @@ input[type=checkbox]:checked{background:#0b0b0c}
 input[type=checkbox]:checked::before{transform:scale(1)}
 input[type=checkbox]:hover:not(:disabled){box-shadow:0 0 0 5px rgba(11,11,12,.07)}
 input[type=checkbox]:focus{outline:none}
-input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(200,240,60,.65)}
+input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(198,162,92,.55)}
 input[type=checkbox]:disabled{opacity:.5;cursor:default}
 input[type=checkbox][aria-invalid=true]{border-color:#c0392b}
 input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;width:20px;height:20px;margin:0;padding:0;border:2px solid #0b0b0c;border-radius:50%;background:#fff;cursor:pointer;transition:box-shadow .15s}
 input[type=radio]::before{content:"";width:10px;height:10px;border-radius:50%;background:#0b0b0c;transform:scale(0);transition:transform .18s cubic-bezier(.2,.9,.3,1.5)}
 input[type=radio]:checked::before{transform:scale(1)}
 input[type=radio]:focus{outline:none}
-input[type=radio]:focus-visible{box-shadow:0 0 0 4px rgba(200,240,60,.65)}
+input[type=radio]:focus-visible{box-shadow:0 0 0 4px rgba(198,162,92,.55)}
 .interruptor input,.metodos input,.sb-op input{appearance:auto}
+
+/* ---------- detalle del envío: línea de tiempo vertical con los pasos que marca el equipo ---------- */
+.envio-linea{padding:16px 18px;border:1px solid #e7e1d8;border-radius:12px;background:#faf8f4}
+.envio-linea h3{margin:0 0 12px;font:800 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#6b645d}
+.envio-linea ol{list-style:none;margin:0;padding:0}
+.envio-linea li{position:relative;display:flex;gap:14px;padding:0 0 16px}
+.envio-linea li:last-child{padding-bottom:0}
+/* el hilo entre pasos: verde hasta el último paso hecho */
+.envio-linea li:not(:last-child)::before{content:"";position:absolute;left:8px;top:20px;bottom:-2px;width:2px;background:#e1dbd1}
+.envio-linea li.hecho:not(.actual)::before{background:var(--negro)}
+.envio-linea .marca{flex:none;position:relative;z-index:1;width:18px;height:18px;margin-top:1px;border-radius:50%;background:#fff;border:2px solid #d4ccc0}
+.envio-linea li.hecho .marca{background:var(--negro);border-color:var(--negro)}
+.envio-linea li.hecho .marca::after{content:"";position:absolute;left:4px;top:2px;width:5px;height:8px;border:solid var(--lima);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.envio-linea li.actual .marca{box-shadow:0 0 0 5px rgba(200,240,60,.55);animation:latePaso 1.8s ease-in-out infinite}
+@keyframes latePaso{50%{box-shadow:0 0 0 8px rgba(200,240,60,.2)}}
+.envio-linea b{display:block;font:700 14.5px/1.3 var(--sans);color:var(--negro)}
+.envio-linea li:not(.hecho) b{color:#9a938a;font-weight:600}
+.envio-linea small{display:block;margin-top:2px;font-size:12.5px;color:#7d766e}
+.envio-linea .nota-envio{margin:6px 0 0;padding:6px 10px;border-radius:8px;background:var(--lima-suave);color:var(--negro);font-size:13px;line-height:1.4}
+@media(prefers-reduced-motion:reduce){.envio-linea li.actual .marca{animation:none}}
+
+/* ---------- "¿no te llegó?": botón discreto, formulario y estado del aviso ---------- */
+.no-llego{display:grid;gap:10px}
+.no-llego .msj-caja{margin:0}
+.no-llego-btn{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:1.5px dashed #c9bfb1;border-radius:999px;background:#fff;color:#5a534c;font:700 13.5px/1.2 var(--sans);cursor:pointer;transition:border-color .2s,color .2s,background .2s}
+.no-llego-btn:hover{border-color:var(--rojo);color:var(--rojo);background:#fdf3f4}
+.no-llego-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.no-llego-form{display:grid;gap:8px;padding:16px;border:1.5px solid #ecd3d7;border-radius:12px;background:#fdf6f7}
+.no-llego-form label b{display:block;font:800 15px/1.3 var(--sans)}
+.no-llego-form label small{display:block;margin-top:2px;font-size:13px;color:#7d766e}
+.no-llego-form textarea{width:100%;padding:12px 14px;border:1.5px solid #d9cfc3;border-radius:10px;background:#fff;font:15px/1.45 var(--sans);resize:vertical}
+.no-llego-form textarea:focus{outline:none;border-color:var(--oro);box-shadow:0 0 0 3px rgba(198,162,92,.3)}
+.no-llego-form .err{min-height:16px;font-size:13px;color:var(--rojo)}
+.no-llego-form .fila-btns{margin:0}
+
+/* ---------- botones que están enviando: un círculo que gira junto al texto ---------- */
+button[aria-busy=true]{position:relative;cursor:progress}
+button[aria-busy=true]::before{content:"";display:inline-block;width:14px;height:14px;margin-right:10px;vertical-align:-2px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:giraBoton .7s linear infinite}
+@keyframes giraBoton{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){button[aria-busy=true]::before{animation-duration:2s}}
+.pagina-vacia img.vacio-ilus{width:170px;height:auto}
+
+/* ---------- lo que aún no llega (no solo fotos): bloque gris con un destello que lo recorre ---------- */
+.esperando{position:relative;overflow:hidden;background-color:#e6e4e0}
+.esperando::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.6) 50%,transparent 80%);background-size:220% 100%;background-repeat:no-repeat;animation:imgBrillo 1.3s ease-in-out infinite;pointer-events:none}
+/* sobre fondos oscuros (cámara, fichas negras) el gris es oscuro */
+.escaner-visor.esperando,.vf-ficha .esperando-linea{background-color:#25222a}
+.escaner-visor.esperando::after{background-image:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.12) 50%,transparent 80%)}
+.captcha-caja.esperando{min-height:65px;border-radius:6px}
+.esperando-linea{display:block;width:180px;max-width:100%;height:16px;margin:2px 0 4px;border-radius:4px;position:relative;overflow:hidden;background:#e6e4e0}
+.esperando-linea::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.45) 50%,transparent 80%);background-size:220% 100%;background-repeat:no-repeat;animation:imgBrillo 1.3s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.esperando::after,.esperando-linea::after{animation:none}}

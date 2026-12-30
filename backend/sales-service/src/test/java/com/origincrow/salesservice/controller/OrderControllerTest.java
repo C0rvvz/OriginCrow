@@ -157,6 +157,7 @@ class OrderControllerTest {
                 null, null, null,
                 List.of(new com.origincrow.salesservice.dto.OrderItemResponse(1L, 101L, 7L, "Camiseta", "M",
                         "Negro", 1, new BigDecimal("120000"), "RESERVADA")),
-                new BigDecimal("120000"), BigDecimal.ZERO, BigDecimal.ZERO, null, 1800L);
+                new BigDecimal("120000"), BigDecimal.ZERO, BigDecimal.ZERO, null, 1800L,
+                null, null, null, null, null, null, null, null, null, null, false);
     }
 }

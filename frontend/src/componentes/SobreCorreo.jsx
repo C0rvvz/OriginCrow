@@ -10,10 +10,10 @@ export default function SobreCorreo() {
       <rect x="80" y="49" width="34" height="4" rx="2" fill="#cfc8bf" />
       <rect x="44" y="60" width="72" height="4" rx="2" fill="#e1dbd3" />
       <rect x="44" y="69" width="60" height="4" rx="2" fill="#e1dbd3" />
-      <path d="M14 52l66 44 66-44v66a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6z" fill="#561322" />
-      <path d="M14 124 80 82l66 42" fill="#6e1a2c" />
-      <circle cx="80" cy="96" r="9" fill="#c6a25c" />
-      <path d="M76 96.5l3 3 5.5-6" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 52l66 44 66-44v66a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6z" fill="#1e1b20" />
+      <path d="M14 124 80 82l66 42" fill="#2c2830" />
+      <circle cx="80" cy="96" r="9" fill="#c8f03c" />
+      <path d="M76 96.5l3 3 5.5-6" fill="none" stroke="#0b0a0c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
